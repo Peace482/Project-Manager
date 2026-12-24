@@ -6,6 +6,7 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - Claude does the work in the project's folder, in Build or Plan mode, for as long as you choose.
 - See a checklist and percent done for each project.
 - Ask about your GitLab projects from any send.
+- New work in a project with a GitHub copy is saved and uploaded right away (Build sends; not yet tried).
 
 ## Now, in this order
 ### A. Make the project public
@@ -18,8 +19,16 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - [x] Sends can read my GitLab projects (2026-12-24)
 - [ ] Try it on a real question
 
+### More credits, so work never stops (plan: [PLAN-more-credits.md](PLAN-more-credits.md))
+- [x] Write the plan (2026-12-24)
+- [ ] Say when Claude's limit is reached, and when it resets
+- [ ] Add a second worker (Codex), then switch over by itself
+- [ ] Add Copilot Student
+- [ ] Lovable, for web projects only
+
 ### C. Then
-- [ ] After saving new work, also upload it to that project's GitHub (decided 2026-12-24, not switched on yet)
+- [x] After saving new work, also upload it to that project's GitHub (switched on 2026-12-24)
+- [ ] Check that the first automatic upload works
 - [ ] Fix: a second send that changes the app's own code can end as failed, because the app restarts while finishing it
 - [x] Add any kind of file; pictures and sound show in the message (2026-12-24)
 - [x] Every project gets a checklist, filled from what I say (2026-12-24)

@@ -96,9 +96,6 @@ vibe-kanban-cloud/
 Caddyfile
 Caddyfile.dev
 
-# Local npx release (scripts/release-local.sh)
-.env.release
-release-out/
 # start-app.ps1 records the windows it started here
 .app-pids.txt
 

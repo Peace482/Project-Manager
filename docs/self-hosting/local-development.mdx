@@ -172,12 +172,12 @@ This mode requires local HTTPS + Caddy routing (next step).
 
 ## Step 7: Optional Local HTTPS + Caddy (required for tunnel-mode testing)
 
-Use the checked-in `Caddyfile.example` in the repository root. It routes:
+Write a `Caddyfile` in the repository root that routes:
 - `localhost:3001` -> remote server (`127.0.0.1:3000`)
 - `relay.localhost:3001` and `*.relay.localhost:3001` -> relay server (`127.0.0.1:8082`)
 
 ```bash
-caddy run --config Caddyfile.example
+caddy run --config Caddyfile
 ```
 
 If you use this HTTPS setup, update OAuth callback URLs to:

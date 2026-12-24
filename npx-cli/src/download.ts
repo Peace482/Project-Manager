@@ -5,7 +5,7 @@ import path from 'path';
 import crypto from 'crypto';
 import os from 'os';
 
-// Replaced during npm pack by scripts/release-local.sh
+// Replaced during npm pack
 export const BINARY_TAG = '__BINARY_TAG__'; // e.g., v0.1.46.1778000000
 
 // Binaries are GitHub Release assets of the BINARY_TAG release, stored flat:

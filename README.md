@@ -17,7 +17,7 @@ Early development. Work in progress.
 - Install dependencies with `pnpm i`, then start the dev server with `pnpm run dev`.
 - Useful settings: `PORT` (server port), `HOST` (default 127.0.0.1), `VK_ALLOWED_HOSTS` (extra hostnames you open it through, such as a Tailscale name), `VK_ALLOWED_ORIGINS` (needed behind a reverse proxy or custom domain).
 - Analytics are off unless the PostHog keys are set.
-- The original build-from-source notes only cover macOS. Windows is not verified yet. Development and hosting notes from the original project are in UPSTREAM-README.md.
+- The original build-from-source notes only cover macOS. Windows is not verified yet. Development and settings notes are in [docs/development.md](docs/development.md).
 
 ## Credits
 This project is a modified version of [Vibe Kanban](https://github.com/BloopAI/vibe-kanban) by BloopAI. The changes include the Project Manager name and icon, a My Projects page and a per-project inbox that sends messages to Claude Code.

@@ -1,8 +1,6 @@
-# Notes from the original project
+# Development notes
 
-These development, settings and hosting notes come from the README of [Vibe Kanban](https://github.com/BloopAI/vibe-kanban) by BloopAI, the project this one is a modified version of. See [README.md](README.md) for this project.
-
-## Development
+How to run and configure the app. Much of this comes from [Vibe Kanban](https://github.com/BloopAI/vibe-kanban), which this project is a modified version of.
 
 ### Prerequisites
 
@@ -37,11 +35,6 @@ To build just the web app:
 cd packages/local-web
 pnpm run build
 ```
-
-### Build from source (macOS)
-
-1. Run `./local-build.sh`
-2. Test with `cd npx-cli && node bin/cli.js`
 
 ### Environment Variables
 

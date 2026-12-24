@@ -24,7 +24,7 @@ Progress is tracked in [STATUS.md](STATUS.md).
 Apply the safety scan fixes and publish a clean copy with no old history, using GitHub's no-reply address.
 
 ### Keep GitHub current
-After saving new work with a commit, Claude also uploads it to that project's GitHub.
+When new work is finished in a project with a GitHub copy, Claude commits it and uploads it right away, without asking. Switched on through the owner's standing rules. It does not upload commits that carry a personal email, or anything that looks secret or private.
 
 ### The project brain
 - Adding a project creates `pm/SPEC.md`, `pm/STATUS.md`, `pm/AGENTS.md` and `CLAUDE.md`.
@@ -97,6 +97,8 @@ After saving new work with a commit, Claude also uploads it to that project's Gi
 
 - **2026-12-24:** The owner's standing rules live in a private file in the home folder, outside every project, and are added to each Build send.
 - **2026-12-24:** Every commit of new work is also uploaded to that project's GitHub. This replaces saving without pushing.
+- **2026-12-24:** Automatic uploading is switched on for every project with a GitHub copy. The owner accepts that for Project Manager it is public at once.
+- **2026-12-24:** The owner must never be left without an AI to work with. Claude is used first, then the next best worker, then the third, keeping quality close to Claude's. Plan: [PLAN-more-credits.md](PLAN-more-credits.md).
 
 ## Not yet decided
-Nothing right now.
+- Which worker comes second. It depends on the paid plans the owner has.
