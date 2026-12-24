@@ -26,6 +26,20 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - [x] A clean-repository rule keeps pm/ and CLAUDE.md out of the project's Git status (2026-12-24)
 - [x] Tested with real sends: a push to main is refused despite full access, a project without rules is unchanged (2026-12-24)
 
+### Tidy pm/ and sharing (added 2026-12-24)
+- [x] New projects keep only SPEC, STATUS, AGENTS and DECISIONS in pm/, with each job in pm/runs/ (2026-12-24)
+- [x] Tidy button: moves job files into pm/archive/ and deletes nothing (2026-12-24)
+- [x] Handoff button: writes pm/HANDOFF.md and opens the folder (2026-12-24)
+- [x] Both buttons tested on a throwaway folder (2026-12-24)
+
+### Choices made on 2026-12-24 (without asking)
+- The two commits on the public repository were already clean, so nothing was replaced or force-pushed.
+- Removed the release scripts too, since they could not run without the files asked to be removed.
+- A message "says push" only if the word is not negated, as in "do not push", and not just part of a repeated question.
+- A rules box change applies from the next send.
+- Tidy waits while a send is running.
+- HANDOFF.md is left out of Git, and lists recent send titles when there are no job reports.
+
 ### More credits, so work never stops (plan: [PLAN-more-credits.md](PLAN-more-credits.md))
 - [x] Write the plan (2026-12-24)
 - [ ] Say when Claude's limit is reached, and when it resets

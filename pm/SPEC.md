@@ -55,6 +55,11 @@ Each project can have rules that limit what Claude does there.
 - "Unless I say push" looks for the word in the message.
 - A file already committed cannot be hidden by the clean-repository rule.
 
+### Tidy and share
+- pm/ keeps only SPEC.md, STATUS.md, AGENTS.md and DECISIONS.md at the top; each job's files go in pm/runs/<date-name>/.
+- **Tidy** moves older job files (LONG-RUN*, REPORT*, BUILD*, PLAN*, *-PROGRESS) into pm/archive/. It deletes nothing.
+- **Handoff** writes pm/HANDOFF.md (goal, checklist, latest decisions, recent work) to paste into another chat, and opens the folder. Nothing from pm/inbox goes in.
+
 ### The project brain
 - Adding a project creates `pm/SPEC.md`, `pm/STATUS.md`, `pm/AGENTS.md` and `CLAUDE.md`.
 - What the owner says in the inbox updates the spec and checklist. A complete reversal makes it ask once.
