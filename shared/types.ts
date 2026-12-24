@@ -58,6 +58,18 @@ export type RulesView = { text: string, shared_repo: boolean, rules: Array<RuleL
 
 export type SaveRules = { text: string, shared_repo: boolean, };
 
+export type TidyResult = { 
+/**
+ * One line for each file moved.
+ */
+moved: Array<string>, };
+
+export type HandoffResult = { path: string, 
+/**
+ * False when the folder could not be opened.
+ */
+opened: boolean, };
+
 export type CreateInboxEntry = { text: string, };
 
 export type InboxItem = { filename: string, saved: string | null, body: string, 

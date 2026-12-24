@@ -26,6 +26,8 @@ fn generate_types_content() -> String {
         server::routes::pm_rules::RuleLine::decl(),
         server::routes::pm_rules::RulesView::decl(),
         server::routes::pm_rules::SaveRules::decl(),
+        server::routes::pm_tidy::TidyResult::decl(),
+        server::routes::pm_tidy::HandoffResult::decl(),
         server::routes::pm::CreateInboxEntry::decl(),
         server::routes::pm::InboxItem::decl(),
         server::routes::pm::ProjectView::decl(),

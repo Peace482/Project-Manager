@@ -12,6 +12,12 @@ The project's spec is [SPEC.md](SPEC.md) (with its Decisions section) and its ch
 - Work only on the item he asks for, never the whole checklist.
 - Otherwise, no confirmations and no read-only modes.
 
+## Keeping pm/ tidy
+- The only permanent files in pm/ are SPEC.md, STATUS.md, AGENTS.md and DECISIONS.md.
+- Put each job's plan, progress and report in its own folder in pm/runs/, named with the date as YYYY-MM-DD and a short name.
+- Update STATUS.md instead of making new files at the top of pm/.
+- Decisions are in SPEC.md's Decisions section until a DECISIONS.md exists.
+
 ## Writing
 - Explain in plain, simple words.
 - Dates are day only, never times.

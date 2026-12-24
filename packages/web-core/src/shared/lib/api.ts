@@ -13,6 +13,8 @@ import {
   InboxEntry,
   InboxItem,
   RulesView,
+  TidyResult,
+  HandoffResult,
   SaveRules,
   JobView,
   ProjectView,
@@ -1133,6 +1135,21 @@ export const pmApi = {
       body: JSON.stringify(rules),
     });
     return handleApiResponse<RulesView>(response);
+  },
+
+  tidy: async (projectId: string): Promise<TidyResult> => {
+    const response = await makeRequest(`/api/pm/projects/${projectId}/tidy`, {
+      method: 'POST',
+    });
+    return handleApiResponse<TidyResult>(response);
+  },
+
+  handoff: async (projectId: string): Promise<HandoffResult> => {
+    const response = await makeRequest(
+      `/api/pm/projects/${projectId}/handoff`,
+      { method: 'POST' }
+    );
+    return handleApiResponse<HandoffResult>(response);
   },
 
   newConversation: async (projectId: string): Promise<void> => {

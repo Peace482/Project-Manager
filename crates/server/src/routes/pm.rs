@@ -24,7 +24,7 @@ use super::{
     pm_reply::{
         self, JobView, REPLY_MARK, ReplyStatus, RunUsage, changed_from_header, usage_from_header,
     },
-    pm_rules, pm_transcribe,
+    pm_rules, pm_tidy, pm_transcribe,
 };
 use crate::{DeploymentImpl, error::ApiError};
 
@@ -426,6 +426,7 @@ pub fn scaffold_project(folder: &Path, name: &str, today: &str) -> std::io::Resu
     fs::create_dir_all(&pm_dir)?;
     write_if_missing(&pm_dir.join("SPEC.md"), &spec_template(name, today))?;
     write_if_missing(&pm_dir.join("STATUS.md"), &status_template(name))?;
+    write_if_missing(&pm_dir.join("DECISIONS.md"), &decisions_template(name))?;
     write_if_missing(&pm_dir.join("AGENTS.md"), &agents_template(name))?;
     write_if_missing(&folder.join("CLAUDE.md"), "@pm/AGENTS.md\n")
 }
@@ -440,7 +441,13 @@ fn write_if_missing(path: &Path, body: &str) -> std::io::Result<()> {
 
 fn spec_template(name: &str, today: &str) -> String {
     format!(
-        "# {name}: Spec\n\n## Goal\nWhat this project is for, in plain words. Written from the inbox.\n\n## Decisions\n- {today}: Project created.\n"
+        "# {name}: Spec\n\n## Goal\nWhat this project is for, in plain words. Written from the inbox.\n\nCreated {today}. Decisions are in [DECISIONS.md](DECISIONS.md).\n"
+    )
+}
+
+fn decisions_template(name: &str) -> String {
+    format!(
+        "# {name}: Decisions\n\nOne line for each, newest last, starting with the date as YYYY-MM-DD.\n"
     )
 }
 
@@ -452,7 +459,7 @@ fn status_template(name: &str) -> String {
 
 fn agents_template(name: &str) -> String {
     format!(
-        "# Working rules for {name}\n\nThe spec is [SPEC.md](SPEC.md), with its Decisions section. The checklist is [STATUS.md](STATUS.md).\n\n## Direction\n- What the owner says in the inbox is the source of truth.\n- Update SPEC.md and STATUS.md from what the owner says. Dates are day only: YYYY-MM-DD, never times.\n- If the owner completely reverses an earlier decision, ask once and change nothing until they answer.\n\n## Doing the work\n- Work only on the checklist item the owner asks for, never the whole list.\n- Explain in plain, simple words.\n"
+        "# Working rules for {name}\n\nThe spec is [SPEC.md](SPEC.md), the decisions are in [DECISIONS.md](DECISIONS.md) and the checklist is [STATUS.md](STATUS.md).\n\n## Direction\n- What the owner says in the inbox is the source of truth.\n- Update SPEC.md, STATUS.md and DECISIONS.md from what the owner says. Dates are day only: YYYY-MM-DD, never times.\n- If the owner completely reverses an earlier decision, ask once and change nothing until they answer.\n\n## Doing the work\n- Work only on the checklist item the owner asks for, never the whole list.\n- Explain in plain, simple words.\n\n## Keeping pm/ tidy\n- The only permanent files in pm/ are SPEC.md, STATUS.md, AGENTS.md and DECISIONS.md.\n- Put each job's plan, progress and report in its own folder in pm/runs/, named with the date as YYYY-MM-DD and a short name, for example pm/runs/2026-01-31-add-sounds/.\n- Update STATUS.md instead of making new files at the top of pm/.\n"
     )
 }
 
@@ -635,6 +642,11 @@ pub fn router() -> Router<DeploymentImpl> {
         .route("/projects/{project_id}/files/{name}", get(pm_attach::file))
         .route("/projects", get(list_pm_projects).post(create_pm_project))
         .route("/projects/{project_id}", delete(delete_pm_project))
+        .route("/projects/{project_id}/tidy", post(pm_tidy::tidy_handler))
+        .route(
+            "/projects/{project_id}/handoff",
+            post(pm_tidy::handoff_handler),
+        )
         .route(
             "/projects/{project_id}/rules",
             get(pm_rules::get_rules).put(pm_rules::save_rules),
@@ -775,6 +787,8 @@ mod tests {
         assert_eq!(status_counts(&status), (0, 0));
         let rules = fs::read_to_string(dir.path().join("pm/AGENTS.md")).unwrap();
         assert!(rules.contains("ask once"));
+        assert!(rules.contains("pm/runs/"));
+        assert!(dir.path().join("pm/DECISIONS.md").is_file());
         let claude = fs::read_to_string(dir.path().join("CLAUDE.md")).unwrap();
         assert_eq!(claude, "@pm/AGENTS.md\n");
     }
