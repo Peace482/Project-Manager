@@ -1,0 +1,102 @@
+# Project Manager: Spec
+
+## Goal
+A personal app where the owner keeps a list of projects and talks to each one by typing, pasting or (soon) voice. Claude Code does the work in the project's folder, so there is no copying and pasting between chats and tools. Each project has its own spec and checklist, which the app keeps up to date. Dates are day only.
+
+Progress is tracked in [STATUS.md](STATUS.md).
+
+## What exists now
+- Built from open-source Vibe Kanban (Apache-2.0), with a credit line in the app.
+- **My Projects** page: add a project with a name and a folder (with Browse), see percent done, remove one by typing its name.
+- **Inbox** per project: messages and answers are saved in `pm/inbox/`, which Git ignores. Type, talk (local Whisper), or add files.
+- **Send** runs Claude Code in the project's folder, in Build or Plan mode, and keeps one conversation going; it compacts itself, with a meter.
+  - A chosen time limit: 10 minutes, 30 minutes (the default), 1, 3 or 8 hours, or a typed time up to 72 hours. Long work is saved with Git commits.
+  - Up to 4 sends at once. An overlapping one works in its own copy, and the changes are combined.
+  - A send list with status symbols and short labels, and a sound when one finishes.
+- Each answer has a simple and a technical view, choices to click with explanations, the files changed and a cost line.
+- Sends can read the owner's GitLab projects. Standing rules in the home folder are added to each Build send.
+- Every message carries the rules that keep the project's spec and checklist up to date.
+- A plain-words message while the app rebuilds itself. Start and stop scripts, a desktop shortcut and the stone P icon.
+
+## Full scope
+
+### Make the repo public safely
+Apply the safety scan fixes and publish a clean copy with no old history, using GitHub's no-reply address.
+
+### Keep GitHub current
+After saving new work with a commit, Claude also uploads it to that project's GitHub.
+
+### The project brain
+- Adding a project creates `pm/SPEC.md`, `pm/STATUS.md`, `pm/AGENTS.md` and `CLAUDE.md`.
+- What the owner says in the inbox updates the spec and checklist. A complete reversal makes it ask once.
+- **Plan mode** can change only the `pm/` files. **Build mode** does the work.
+- It works on the item asked for, not everything at once.
+- A side panel shows `STATUS.md` (milestones, subparts, progress) and updates itself.
+- One Send button, with Stop.
+
+### Faster work
+- Several Sends at once in a project. One that overlaps another works in its own Git worktree; its changes are merged back without commits, and Claude combines any clash.
+- A conversation can go on forever: it compacts itself at about 60%, and a meter shows how full it is, never past 100%. New conversation is for brand new features.
+- A Send survives the backend restarting when the app edits itself.
+- A sound when a Send finishes: built-in choices, or an uploaded sound or video's audio.
+- A mic button using local Whisper.
+- A Remove button on project cards. It removes from the list only, and a missing folder is noted.
+
+### Connections
+- Connected services, such as GitLab.
+- Lovable projects as another worker.
+- Roblox Studio.
+- Photo and PDF upload.
+- Phone access.
+- Copilot Student as an agent.
+
+### Cleanup
+- The start script waits for the backend before opening the page.
+- "Project Manager Cloud" wording, an About credit spot, leftover old icons, a transparent-background P.
+- A test runner (Vitest) and the remote-web type error (`starCount`).
+- Delete the unused extra copy of the project.
+
+## Decisions
+- **2026-12-21:** Started from open-source Vibe Kanban (Apache-2.0); own private repo with a credit line; will go public but not as a fork. All AI work stays in the owner's own folders.
+- **2026-12-21:** Mic = record in the browser and transcribe locally with Whisper. No browser dictation.
+- **2026-12-21:** Code projects live in this app; image and connector-heavy work stays in Claude chats.
+- **2026-12-22:** No read-only modes and no "are you sure" prompts, except one ask when something completely reverses an earlier decision. Speed first. Undo comes from Git.
+- **2026-12-22:** Dates are day only, no times. The owner wants to stop chatting elsewhere and talk only to this app; each project keeps its own spec and checklist.
+- **2026-12-22:** Build Plan mode: it only edits the `pm/` files. Build mode stays the default and has no read-only mode.
+- **2026-12-22:** Remove the two leftover release workflows that deploy to the original project's servers.
+- **2026-12-22:** Keep `pm/SPEC.md` and `pm/STATUS.md` public in this repo.
+- **2026-12-22:** The mic button is the top priority; talking is how the owner writes almost every message.
+- **2026-12-22:** Removing a project is an exception to "no are-you-sure prompts": the owner must type the project name exactly before it can be confirmed.
+- **2026-12-22:** The project list gets a small trash can in place of the big Remove button, plus percent done and a running mark. Second priority, after the mic.
+- **2026-12-23:** The recording screen should look like ChatGPT's, and the chosen Build or Plan button gets a clear teal outline. A square stop button ends the recording and turns it into words; an X throws away only the current recording.
+- **2026-12-23:** Where a colour is needed, use the two teal shades (as on the selected My Projects button and the status bar). No orange or other clashing colours.
+- **2026-12-23:** Decisions Claude asks for should be answerable by clicking a choice, or typing or talking into a blank one, without using the inbox box.
+- **2026-12-23:** Sends should be able to work at once even on the same files, with a manager that combines their changes.
+- **2026-12-23:** The send area is only for running and recent sends; saved entries hold the history.
+- **2026-12-23:** Next steps and choices are clickable: check or X for yes or no, lettered choices with explanations plus a blank one, and a distinct look for things the owner must do himself. Each answer is a new saved entry that repeats the question.
+- **2026-12-23:** Errors use a purple that matches the teal. No red.
+- **2026-12-23:** The send manager follows Claude Code's way: each send works in its own Git worktree. Finished sends leave the send list after 6 hours.
+- **2026-12-23:** One conversation should be able to go on forever by compacting itself; New conversation is for brand new features.
+
+- **2026-12-23:** The fixed 20-minute limit is replaced by a chosen one, so work can run overnight. No endless option. Long work saves itself as it goes, without being asked.
+
+- **2026-12-23:** The send list shows running sends, everything that ended in the last hour and always the newest 3, with no upper limit (replaces 6 hours). Each line is a status symbol, a few words for the task (written by a small Claude model) and the date; pressing it jumps to the saved entry.
+- **2026-12-23:** When the server is down, the pages must say why in plain words, not "Internal server error".
+
+- **2026-12-23:** Choices and tasks can be explained on request, without acting. Claude writes the explanation along with the choice, so opening it is instant and sends nothing.
+
+- **2026-12-23:** Explanations open from a small ? beside each choice, so the list stays clean. Every choice that is really possible is listed.
+- **2026-12-23:** The spec and checklist rules are sent with every message, so every project follows them, whatever instruction files its folder already has.
+- **2026-12-23:** Photos and PDFs are saved in the project's ignored inbox and named in the message. The finish sound is off until one is picked.
+
+- **2026-12-24:** Priorities: first make the project public, second connect GitLab, then the rest.
+- **2026-12-24:** Sends can use the owner's GitLab connector. Most tools that change GitLab are blocked.
+- **2026-12-24:** Any file except programs and scripts can be added. Pictures, sound and video show in the message.
+- **2026-12-24:** The project is public as a single clean commit, without the earlier history.
+- **2026-12-24:** Later: image and sound generation offered as choices in answers.
+
+- **2026-12-24:** The owner's standing rules live in a private file in the home folder, outside every project, and are added to each Build send.
+- **2026-12-24:** Every commit of new work is also uploaded to that project's GitHub. This replaces saving without pushing.
+
+## Not yet decided
+Nothing right now.
