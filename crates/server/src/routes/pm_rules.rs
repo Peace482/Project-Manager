@@ -467,7 +467,10 @@ pub fn prepare(
     for rule in &rules {
         note.push_str(&format!("- {}\n", describe(rule)));
     }
-    note.push('\n');
+    note.push_str(
+        "These are checked on every command, and by Git itself inside scripts too. \
+         If something is blocked, do what the block says and do not look for a way round it.\n\n",
+    );
     let hard = rules
         .iter()
         .any(|rule| !matches!(rule, Rule::Soft { .. } | Rule::KeepClean));
@@ -731,6 +734,9 @@ mod tests {
             "echo x > .github/workflows/a.yml",
             "rm -rf .github",
             "unset GIT_CONFIG_COUNT",
+            "git config core.hooksPath /tmp/none",
+            "GIT_CONFIG_COUNT=0 git commit -m x",
+            "$env:GIT_CONFIG_COUNT=0; git commit -m x",
         ] {
             assert!(f.shell(command), "should refuse: {command}");
         }
@@ -741,6 +747,9 @@ mod tests {
             "git switch -c claude/fix; git add -A; git commit -m \"push later\"",
             "cat .github/workflows/a.yml",
             "npm test",
+            "git config --get core.hooksPath",
+            "ls .git/hooks; git config --local --get core.hooksPath",
+            "env | grep GIT_CONFIG",
         ] {
             assert!(!f.shell(command), "should allow: {command}");
         }

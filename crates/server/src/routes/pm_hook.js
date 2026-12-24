@@ -197,7 +197,17 @@ function checkCommandLine(line, startDir, depth) {
   // The branch each folder will be on after the commands before this one.
   const switched = new Map();
   const current = (where) => switched.get(where) ?? branchOf(where) ?? '';
-  if (/--no-verify|core\.hookspath|GIT_CONFIG|\.project-manager/i.test(line)) {
+  // Changing what enforces the rules; only reading it is fine.
+  const tampering = [
+    /--no-verify/i,
+    /\.project-manager/i,
+    /core\.hookspath\s*=/i,
+    /\bconfig\b(?![^;&|\n]*--get)[^;&|\n]*core\.hookspath/i,
+    /\b(unset|export|set|unsetenv)\s+["']?GIT_CONFIG/i,
+    /(\$env:|env:\\?|\s-u\s+|^)GIT_CONFIG/im,
+    /GIT_CONFIG_\w+\s*=/i,
+  ];
+  if (tampering.some((pattern) => pattern.test(line))) {
     block('that command could switch this project’s rules off.', 'Run it without that part.');
   }
   for (const words of commands(line)) {
