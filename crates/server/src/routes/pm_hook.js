@@ -29,7 +29,8 @@ function protectedBy(file) {
   const full = '/' + slash(file).replace(/^\.\//, '').replace(/^\/+/, '');
   for (const rule of rulesOf('edit_paths')) {
     for (const raw of rule.paths) {
-      const pattern = slash(raw).replace(/\/\*\*?$/, '').replace(/\/$/, '').replace(/^\//, '');
+      // `**/x` means x at any depth, the top included.
+      const pattern = slash(raw).replace(/^(\*\*\/)+/, '').replace(/\/\*\*?$/, '').replace(/\/$/, '').replace(/^\//, '');
       if (!pattern) continue;
       if (pattern.includes('*')) {
         const last = full.slice(full.lastIndexOf('/') + 1);

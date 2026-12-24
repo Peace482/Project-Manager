@@ -767,6 +767,24 @@ mod tests {
     }
 
     #[test]
+    fn any_depth_patterns_cover_the_top_folder_too() {
+        let f = Fixture::new();
+        let saved = ProjectRules {
+            rules: vec![Rule::EditPaths {
+                paths: vec!["**/.env.*".into(), "database/**".into()],
+            }],
+            ..ProjectRules::default()
+        };
+        prepare(&f.app, &saved, &f.project, "job", "x", Path::new("node")).unwrap();
+        let edit = |path: &str| f.refused("Write", serde_json::json!({ "file_path": path }));
+        assert!(edit(".env.local"));
+        assert!(edit("web/.env.production"));
+        assert!(edit("database/a.sql"));
+        assert!(!edit("src/env.rs"));
+        assert!(!edit("docs/database.md"));
+    }
+
+    #[test]
     fn saying_push_allows_a_branch_but_never_main() {
         let f = Fixture::new();
         f.prepare("please push my branch");

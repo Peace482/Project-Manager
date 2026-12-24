@@ -19,6 +19,13 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - [x] Sends can read my GitLab projects (2026-12-24)
 - [ ] Try it on a real question
 
+### Per-project rules (added 2026-12-24)
+- [x] A Rules box on each project page, with a "Shared repo" preset, showing the saved rules (2026-12-24)
+- [x] Rules written in plain English are turned into a list, shown back, and stored outside the project (2026-12-24)
+- [x] Hard rules are enforced during each send; the answer shows what was blocked (2026-12-24)
+- [x] A clean-repository rule keeps pm/ and CLAUDE.md out of the project's Git status (2026-12-24)
+- [x] Tested with real sends: a push to main is refused despite full access, a project without rules is unchanged (2026-12-24)
+
 ### More credits, so work never stops (plan: [PLAN-more-credits.md](PLAN-more-credits.md))
 - [x] Write the plan (2026-12-24)
 - [ ] Say when Claude's limit is reached, and when it resets

@@ -26,6 +26,35 @@ Apply the safety scan fixes and publish a clean copy with no old history, using 
 ### Keep GitHub current
 When new work is finished in a project with a GitHub copy, Claude commits it and uploads it right away, without asking. Switched on through the owner's standing rules. It does not upload commits that carry a personal email, or anything that looks secret or private.
 
+### Per-project rules
+Each project can have rules that limit what Claude does there.
+
+**The "Shared repo" preset:**
+1. Never push to main or master.
+2. Never commit while on main or master.
+3. Never force-push.
+4. Never change anything under .github.
+5. Never push at all unless the message says "push".
+6. Keep the app's own files (pm/, CLAUDE.md) out of the repository.
+7. Work on a branch named claude/<short-topic>.
+
+**Writing rules:** typed in plain English, turned by Claude into a list (no pushing or committing to a branch, no force push, protected files, blocked commands, clean repository, or a "soft" note), and shown back.
+
+**Where they are stored:** `.project-manager/project-rules/` in the home folder. The scripts for each send are in `.project-manager/runs/`. Nothing is written into the project's repository, apart from lines in its private `.git/info/exclude`.
+
+**How they are enforced:**
+- A Claude Code PreToolUse hook, passed to the run with `--settings`, checks every command and file change and refuses with the reason. It holds although sends skip permission prompts.
+- Git hooks, switched on only for the run through environment settings, refuse the commit or push even inside a script. The project's own Git hooks still run.
+- The answer lists what was blocked. If the rules cannot be read or checked, the send does not start.
+
+**What is not enforced:**
+- "Soft" rules: they are only added to the message.
+- Changes made without Git: connected services such as GitLab or GitHub tools, the `gh` program, or web requests.
+- A script can still edit a protected file; committing that file is refused.
+- A determined program could switch Git's checks off. They stop mistakes, not an attacker.
+- "Unless I say push" looks for the word in the message.
+- A file already committed cannot be hidden by the clean-repository rule.
+
 ### The project brain
 - Adding a project creates `pm/SPEC.md`, `pm/STATUS.md`, `pm/AGENTS.md` and `CLAUDE.md`.
 - What the owner says in the inbox updates the spec and checklist. A complete reversal makes it ask once.
