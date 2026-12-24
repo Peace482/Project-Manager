@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run CI checks locally, mirroring .github/workflows/test.yml
+# Run the project's checks locally
 #
 # Usage: ./scripts/ci-local.sh [group/job...]
 #
