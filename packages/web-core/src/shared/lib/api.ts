@@ -12,6 +12,8 @@ import {
   CreatePmProject,
   InboxEntry,
   InboxItem,
+  RulesView,
+  SaveRules,
   JobView,
   ProjectView,
   ReplyStatus,
@@ -1115,6 +1117,22 @@ export const pmApi = {
       { method: 'POST' }
     );
     return handleApiResponse<ReplyStatus>(response);
+  },
+
+  rules: async (projectId: string): Promise<RulesView> => {
+    const response = await makeRequest(`/api/pm/projects/${projectId}/rules`);
+    return handleApiResponse<RulesView>(response);
+  },
+
+  saveRules: async (
+    projectId: string,
+    rules: SaveRules
+  ): Promise<RulesView> => {
+    const response = await makeRequest(`/api/pm/projects/${projectId}/rules`, {
+      method: 'PUT',
+      body: JSON.stringify(rules),
+    });
+    return handleApiResponse<RulesView>(response);
   },
 
   newConversation: async (projectId: string): Promise<void> => {

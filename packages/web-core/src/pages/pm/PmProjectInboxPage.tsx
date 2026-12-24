@@ -13,6 +13,7 @@ import { parseChoices } from './next-choices';
 import { NextChoices } from './NextChoices';
 import { formatUsage } from './format-usage';
 import { ProjectStatusPanel } from './ProjectStatusPanel';
+import { RulesBox } from './RulesBox';
 import { splitReply } from './split-reply';
 import { appendSpoken } from './voice-audio';
 import { VoiceButton } from './VoiceButton';
@@ -282,6 +283,9 @@ export function PmProjectInboxPage() {
           )}
         </div>
 
+        {/* Keyed, so a half-typed rule never moves to another project. */}
+        {projectId && <RulesBox key={projectId} projectId={projectId} />}
+
         <section className="space-y-3 rounded-sm border p-base">
           <h2 className="text-base font-medium text-high">Inbox</h2>
           <textarea
@@ -530,6 +534,14 @@ export function PmProjectInboxPage() {
                               </ul>
                             </div>
                           )}
+                          {reply.blocked.map((line) => (
+                            <p
+                              key={line}
+                              className={`mt-1 text-xs ${ERROR_TEXT}`}
+                            >
+                              {line}
+                            </p>
+                          ))}
                           {formatUsage(reply.usage) && (
                             <p className="mt-1 text-xs text-low">
                               {formatUsage(reply.usage)}

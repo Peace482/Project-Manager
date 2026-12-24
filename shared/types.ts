@@ -42,7 +42,21 @@ changed: Array<string> | null,
 /**
  * Answers only: what the run used. `None` for messages and older answers.
  */
-usage: RunUsage | null, };
+usage: RunUsage | null, 
+/**
+ * Answers only: what the project's rules stopped.
+ */
+blocked: Array<string>, };
+
+export type RuleLine = { text: string, 
+/**
+ * False for a rule that is only added to the message.
+ */
+enforced: boolean, };
+
+export type RulesView = { text: string, shared_repo: boolean, rules: Array<RuleLine>, };
+
+export type SaveRules = { text: string, shared_repo: boolean, };
 
 export type CreateInboxEntry = { text: string, };
 

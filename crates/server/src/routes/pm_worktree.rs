@@ -77,6 +77,13 @@ pub fn snapshot(folder: &Path, scratch: &Path) -> Result<String, String> {
     let _ = fs::copy(folder.join(real.trim()), &index);
 
     git(folder, &["add", "-A"], Some(&index))?;
+    // The plan files travel with a send even where the project keeps them out
+    // of its repository.
+    for own in ["pm", "CLAUDE.md"] {
+        if folder.join(own).exists() {
+            git(folder, &["add", "-A", "-f", "--", own], Some(&index))?;
+        }
+    }
     // Taken out afterwards: naming an ignored folder in `add` is an error.
     let mut drop = vec!["rm", "-r", "-q", "--cached", "--ignore-unmatch", "--"];
     drop.extend(LEFT_OUT);

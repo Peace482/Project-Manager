@@ -24,7 +24,7 @@ use super::{
     pm_reply::{
         self, JobView, REPLY_MARK, ReplyStatus, RunUsage, changed_from_header, usage_from_header,
     },
-    pm_transcribe,
+    pm_rules, pm_transcribe,
 };
 use crate::{DeploymentImpl, error::ApiError};
 
@@ -46,6 +46,8 @@ pub struct InboxEntry {
     pub changed: Option<Vec<String>>,
     /// Answers only: what the run used. `None` for messages and older answers.
     pub usage: Option<RunUsage>,
+    /// Answers only: what the project's rules stopped.
+    pub blocked: Vec<String>,
 }
 
 /// A saved message, with its answers.
@@ -112,6 +114,7 @@ pub async fn delete_pm_project(
         ));
     }
     PmProject::delete(pool, project_id).await?;
+    pm_rules::forget(project_id);
     Ok(ResponseJson(ApiResponse::success(())))
 }
 
@@ -532,6 +535,7 @@ pub fn save_entry(folder: &Path, text: &str, now: DateTime<Local>) -> std::io::R
         body: text.to_string(),
         changed: None,
         usage: None,
+        blocked: Vec::new(),
     })
 }
 
@@ -544,6 +548,10 @@ fn read_entry(inbox_dir: &Path, filename: String) -> std::io::Result<InboxEntry>
         body,
         changed: changed_from_header(&headers),
         usage: usage_from_header(&headers),
+        blocked: headers
+            .get("blocked")
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_default(),
     })
 }
 
@@ -627,6 +635,10 @@ pub fn router() -> Router<DeploymentImpl> {
         .route("/projects/{project_id}/files/{name}", get(pm_attach::file))
         .route("/projects", get(list_pm_projects).post(create_pm_project))
         .route("/projects/{project_id}", delete(delete_pm_project))
+        .route(
+            "/projects/{project_id}/rules",
+            get(pm_rules::get_rules).put(pm_rules::save_rules),
+        )
         .route(
             "/projects/{project_id}/new-conversation",
             post(new_conversation),

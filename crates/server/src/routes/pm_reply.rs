@@ -29,7 +29,7 @@ use uuid::Uuid;
 
 use super::{
     pm::{create_new_file, split_entry},
-    pm_worktree,
+    pm_rules, pm_worktree,
 };
 use crate::error::ApiError;
 
@@ -38,7 +38,7 @@ pub const REPLY_MODEL: &str = "sonnet";
 /// Keeps each project's spec and checklist in step with what the owner says.
 /// Sent with every message, so a project with its own instructions gets them
 /// too. Same limits as `REPLY_FORMAT`.
-const PROJECT_RULES: &str = "If this project has pm/SPEC.md and pm/STATUS.md, they are its plan: the spec, with a Decisions section, and the checklist. What the owner says is the source of truth: when a message changes direction, adds a wish or settles a question, update both files in the same turn, and tick an item when it is done. Telling you about the project, or what to do first, counts: record each thing to do as a line starting - [ ] in the order the owner wants, and writing it down is not building it. If STATUS.md has no checklist items yet, make the list from what is in the project folder and what the owner has said. Keep a short section in STATUS.md headed What you can do now, above the checklist, saying in plain words what works today. Dates are day only. If a message completely reverses an earlier decision, ask once and change nothing until the owner answers. Work only on what the message asks for, not the whole checklist, unless it asks for that. If the message is only talk or a question, answer it and build nothing.";
+const PROJECT_RULES: &str = "If this project has pm/SPEC.md and pm/STATUS.md, they are its plan: the spec and the checklist. Decisions go in pm/DECISIONS.md when there is one, otherwise in the spec. Keep pm/ tidy: the only permanent files in it are SPEC.md, STATUS.md, AGENTS.md and DECISIONS.md, and the plan, progress and report of one job go in their own folder under pm/runs/, named with the date as YYYY-MM-DD and a short name. What the owner says is the source of truth: when a message changes direction, adds a wish or settles a question, update both files in the same turn, and tick an item when it is done. Telling you about the project, or what to do first, counts: record each thing to do as a line starting - [ ] in the order the owner wants, and writing it down is not building it. If STATUS.md has no checklist items yet, make the list from what is in the project folder and what the owner has said. Keep a short section in STATUS.md headed What you can do now, above the checklist, saying in plain words what works today. Dates are day only. If a message completely reverses an earlier decision, ask once and change nothing until the owner answers. Work only on what the message asks for, not the whole checklist, unless it asks for that. If the message is only talk or a question, answer it and build nothing.";
 /// Asks Claude for a simple and a technical version of each answer. The page
 /// splits on the two markers. Kept to one line with no quotes or shell symbols,
 /// so it passes safely as a command argument on Windows.
@@ -440,7 +440,10 @@ pub async fn start(
     fs::create_dir_all(&dir).map_err(io_error)?;
     // The message alone, for another send that has to combine with this one.
     fs::write(dir.join("message.txt"), body).map_err(io_error)?;
-    let (program, args) = claude_command(&session, plan).await?;
+    // The project's own rules, if it has any.
+    let rules = pm_rules::enforcement(project_id, folder, &id, body).await?;
+    let (program, mut args) = claude_command(&session, plan).await?;
+    args.extend(rules.args.clone());
 
     let (tree, base) = if folder_busy && pm_worktree::usable(folder) {
         let tree = pm_worktree::path_for(&id);
@@ -449,20 +452,18 @@ pub async fn start(
             .map_err(|e| {
                 ApiError::BadRequest(format!("Could not make a copy for this send: {e}"))
             })?;
-        fs::write(
-            dir.join("prompt.txt"),
-            tree_note(folder) + &time_note(minutes, false) + body,
-        )
-        .map_err(io_error)?;
+        let prompt = tree_note(folder) + &time_note(minutes, false) + &rules.note + body;
+        fs::write(dir.join("prompt.txt"), prompt).map_err(io_error)?;
         (Some(tree), Some(base))
     } else {
         // Plan mode cannot run the tools the standing rules ask for.
-        let rules = if plan {
+        let standing = if plan {
             String::new()
         } else {
             rules_note(home_dir())
         };
-        let prompt = time_note(minutes, !plan) + &rules + &news_note(folder) + body;
+        let prompt =
+            time_note(minutes, !plan) + &standing + &news_note(folder) + &rules.note + body;
         fs::write(dir.join("prompt.txt"), prompt).map_err(io_error)?;
         let before = snapshot_async(folder).await;
         fs::write(
@@ -473,7 +474,7 @@ pub async fn start(
         (None, None)
     };
     let run_in = tree.as_deref().unwrap_or(folder);
-    let pid = spawn_detached(&program, &args, run_in, &dir).inspect_err(|_| {
+    let pid = spawn_detached(&program, &args, &rules.env, run_in, &dir).inspect_err(|_| {
         if let Some(tree) = &tree {
             pm_worktree::remove(folder, tree);
         }
@@ -665,13 +666,14 @@ async fn claude_command(
 fn spawn_detached(
     program: &Path,
     args: &[String],
+    env: &[(String, String)],
     folder: &Path,
     dir: &Path,
 ) -> Result<u32, ApiError> {
     #[cfg(windows)]
     {
         let script = dir.join(RUN_SCRIPT);
-        let text = run_script(program, args, folder, dir)?;
+        let text = run_script(program, args, env, folder, dir)?;
         fs::write(&script, text).map_err(io_error)?;
         start_with_wmi(&script)
     }
@@ -684,6 +686,7 @@ fn spawn_detached(
             .env_remove("ANTHROPIC_API_KEY")
             // Claude shortens the conversation once it reaches 60% of the window.
             .env("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", "60")
+            .envs(env.iter().map(|(name, value)| (name, value)))
             .stdin(std::fs::File::open(dir.join("prompt.txt")).map_err(io_error)?)
             .stdout(std::fs::File::create(dir.join("out.json")).map_err(io_error)?)
             .stderr(std::fs::File::create(dir.join("err.txt")).map_err(io_error)?);
@@ -704,6 +707,7 @@ const RUN_SCRIPT: &str = "run.cmd";
 fn run_script(
     program: &Path,
     args: &[String],
+    env: &[(String, String)],
     folder: &Path,
     dir: &Path,
 ) -> Result<String, ApiError> {
@@ -718,11 +722,21 @@ fn run_script(
         }
         line.push_str(&format!(" \"{arg}\""));
     }
+    let mut extra = String::new();
+    for (name, value) in env {
+        if value.contains(['"', '%', '\r', '\n']) {
+            return Err(ApiError::BadRequest(
+                "A setting for this send has a character that cannot go in a script.".into(),
+            ));
+        }
+        extra.push_str(&format!("set \"{name}={value}\"\r\n"));
+    }
     Ok(format!(
         "@echo off\r\n\
          cd /d \"{}\"\r\n\
          set \"ANTHROPIC_API_KEY=\"\r\n\
          set \"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=60\"\r\n\
+         {extra}\
          {line} < \"{}\" > \"{}\" 2> \"{}\"\r\n",
         folder.display(),
         dir.join("prompt.txt").display(),
@@ -973,10 +987,15 @@ async fn finish_tree(
     )
     .map_err(|e| format!("Could not save the send: {e}"))?;
     let session = SessionArg::Resume(job.session_id.clone());
-    let (program, args) = claude_command(&session, job.plan)
+    let message = fs::read_to_string(dir.join("message.txt")).unwrap_or_default();
+    let rules = pm_rules::enforcement(project_id, folder, &job.id, &message)
         .await
         .map_err(|e| e.to_string())?;
-    let pid = spawn_detached(&program, &args, tree, &dir).map_err(|e| e.to_string())?;
+    let (program, mut args) = claude_command(&session, job.plan)
+        .await
+        .map_err(|e| e.to_string())?;
+    args.extend(rules.args);
+    let pid = spawn_detached(&program, &args, &rules.env, tree, &dir).map_err(|e| e.to_string())?;
 
     let mut next = job.clone();
     next.pid = Some(pid);
@@ -1030,8 +1049,20 @@ async fn save_answer(
     let cost_line = session_cost
         .map(|cost| format!("session_cost: {cost}\n"))
         .unwrap_or_default();
+    // What the project's rules stopped during this send.
+    let blocked = pm_rules::app_dir()
+        .map(|app| pm_rules::blocked(&app, &job.id))
+        .unwrap_or_default();
+    let blocked_line = if blocked.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "blocked: {}\n",
+            serde_json::to_string(&blocked).unwrap_or_default()
+        )
+    };
     let body = format!(
-        "---\nreply_to: {}\nsaved: {}\nchanged: {changed_json}\nusage: {usage_json}\nsession: {}\n{cost_line}{context_line}---\n\n{answer}\n",
+        "---\nreply_to: {}\nsaved: {}\nchanged: {changed_json}\nusage: {usage_json}\nsession: {}\n{cost_line}{context_line}{blocked_line}---\n\n{answer}\n",
         job.message,
         now.to_rfc3339(),
         job.session_id,
@@ -1544,12 +1575,14 @@ mod tests {
         let folder = Path::new(r"C:\proj");
         let dir = Path::new(r"C:\proj\pm\jobs\x");
         let args = vec!["-p".to_string(), "Edit(pm/**)".to_string()];
-        let text = run_script(Path::new(r"C:\bin\claude.exe"), &args, folder, dir).unwrap();
+        let env = [("GIT_CONFIG_COUNT".to_string(), "1".to_string())];
+        let text = run_script(Path::new(r"C:\bin\claude.exe"), &args, &env, folder, dir).unwrap();
+        assert!(text.contains("set \"GIT_CONFIG_COUNT=1\""));
         assert!(text.contains("set \"ANTHROPIC_API_KEY=\""));
         assert!(text.contains("set \"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=60\""));
         assert!(text.contains("< \"C:\\proj\\pm\\jobs\\x\\prompt.txt\""));
         let bad = vec!["a\"b".to_string()];
-        assert!(run_script(Path::new("c.exe"), &bad, folder, dir).is_err());
+        assert!(run_script(Path::new("c.exe"), &bad, &[], folder, dir).is_err());
     }
 
     #[test]

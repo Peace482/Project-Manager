@@ -23,6 +23,7 @@ pub mod organizations;
 pub mod pm;
 pub mod pm_attach;
 pub mod pm_reply;
+pub mod pm_rules;
 pub mod pm_transcribe;
 pub mod pm_worktree;
 pub mod preview;
