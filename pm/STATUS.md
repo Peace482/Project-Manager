@@ -44,7 +44,8 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - [x] A. Choices with a picture, a sound or a 3D screenshot each; picking one moves the others aside (2026-12-25)
 - [x] B. A Sound options button that looks for sounds with Roblox Studio (2026-12-25; the message itself not yet tried in a real send)
 - [x] C. Add a sound file and get its words in the message box (2026-12-25; tested with a real m4a)
-- [ ] D. Reference photos, and a Generate image button that uses Lovable
+- [x] D. Reference photos, and a Generate image button that uses Lovable (2026-12-25; tested with a fake Lovable only)
+- [ ] Press Generate for the first time with the real Lovable, and check the pictures arrive
 - [ ] E. Write it all up
 
 ### Choices made on 2026-12-25 (without asking)
@@ -56,6 +57,12 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - The sound button was not used to insert anything into the game during the build.
 - Sound files are unpacked by the browser, so ffmpeg is not needed (it is not installed on this PC). Long files go to Whisper in pieces of up to 10 minutes, cut at a pause.
 - The new button is "Sound file to words"; "Add files" still attaches a sound file as it is.
+- Lovable is already connected through the Claude account, so no second copy was added at user scope and no new sign-in is needed.
+- One Lovable art project is shared by all projects. Its id is kept in the home folder.
+- Generate waits until no other send is running, so paid-for pictures cannot be lost in a clash.
+- Studio screenshots are taken only when "Use reference photos" is on, since they are reference pictures too.
+- A Generate send still cannot publish, share, delete or approve anything in Lovable.
+- Testing the fake Lovable showed a request could be charged twice for a new project; the request now says to create the project and ask in one step.
 - An empty DECISIONS.md is now made only for a brand new project, not beside a spec that already holds the decisions.
 
 ### More credits, so work never stops (plan: [PLAN-more-credits.md](PLAN-more-credits.md))

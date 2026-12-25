@@ -17,6 +17,8 @@ import { RulesBox } from './RulesBox';
 import { ProjectTools } from './ProjectTools';
 import { OptionSets } from './OptionSets';
 import { SoundOptions } from './SoundOptions';
+import { GenerateImage } from './GenerateImage';
+import { RefPictures } from './RefPictures';
 import { splitReply } from './split-reply';
 import { appendSpoken } from './voice-audio';
 import { VoiceButton } from './VoiceButton';
@@ -293,12 +295,27 @@ export function PmProjectInboxPage() {
 
         {projectId && (
           <SoundOptions
-            key={projectId}
+            key={`sounds-${projectId}`}
             disabled={sendBlocked}
             onSend={(message) =>
               sendMutation.mutateAsync({ text: message, plan: false, minutes })
             }
           />
+        )}
+
+        {projectId && (
+          <GenerateImage
+            key={`generate-${projectId}`}
+            projectId={projectId}
+            disabled={runningCount > 0}
+            onStarted={() => {
+              void queryClient.invalidateQueries({ queryKey: jobsKey });
+              void queryClient.invalidateQueries({ queryKey: inboxKey });
+            }}
+          />
+        )}
+        {projectId && (
+          <RefPictures key={`refs-${projectId}`} projectId={projectId} />
         )}
 
         {projectId && (

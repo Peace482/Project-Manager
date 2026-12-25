@@ -229,11 +229,60 @@ const BLOCKED_TOOLS: &str = "mcp__claude_ai_gitlab__accept_merge_request,mcp__cl
 /// Lovable costs credits, so a send only gets it when the owner presses
 /// Generate. Naming a server blocks all of its tools.
 const LOVABLE: &str = "mcp__claude_ai_Lovable,mcp__lovable,mcp__Lovable";
+/// Even a Generate send does not publish, share, delete or approve anything.
+const LOVABLE_NEVER: [&str; 9] = [
+    "deploy_project",
+    "set_project_visibility",
+    "set_folder_visibility",
+    "enable_database",
+    "query_database",
+    "set_workspace_knowledge",
+    "delete_workspace_skill",
+    "delete_personal_skill",
+    "respond_to_approval",
+];
+
+/// What a send may use to make pictures.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Art {
+    /// Every ordinary send: no Lovable.
+    Off,
+    /// The owner pressed Generate image.
+    Lovable,
+    /// Testing: a stand-in server from this settings file, and nothing else.
+    StandIn(PathBuf),
+}
+
+/// Why a Generate send waits: in a copy, its pictures could be lost in a clash
+/// after they were paid for.
+pub const BUSY_FOR_ART: &str = "Wait for the running sends to finish, then press Generate.";
+
+/// True while any send of this project is running.
+pub fn is_busy(folder: &Path) -> bool {
+    !running_jobs(folder).is_empty()
+}
+
+/// The tools a send does not get.
+fn blocked_tools(art: &Art) -> String {
+    if *art != Art::Lovable {
+        return format!("{BLOCKED_TOOLS},{LOVABLE}");
+    }
+    let never: Vec<String> = LOVABLE_NEVER
+        .iter()
+        .flat_map(|tool| {
+            [
+                format!("mcp__claude_ai_Lovable__{tool}"),
+                format!("mcp__lovable__{tool}"),
+            ]
+        })
+        .collect();
+    format!("{BLOCKED_TOOLS},{}", never.join(","))
+}
 
 /// Arguments for a send. The message is sent on stdin.
 /// Build mode (the default) has full access, the same as the app's own
 /// launcher. Plan mode only lets Claude change files under pm/.
-fn reply_args(session: &SessionArg, plan: bool) -> Vec<String> {
+fn reply_args(session: &SessionArg, plan: bool, art: &Art) -> Vec<String> {
     let mut args: Vec<String> = ["-p", "--output-format", "json"]
         .into_iter()
         .map(String::from)
@@ -250,7 +299,7 @@ fn reply_args(session: &SessionArg, plan: bool) -> Vec<String> {
     args.extend(
         [
             "--disallowedTools",
-            &format!("{BLOCKED_TOOLS},{LOVABLE}"),
+            &blocked_tools(art),
             "--model",
             REPLY_MODEL,
             "--append-system-prompt",
@@ -259,6 +308,13 @@ fn reply_args(session: &SessionArg, plan: bool) -> Vec<String> {
         .map(String::from),
     );
     args.push(format!("{PROJECT_RULES} {REPLY_FORMAT}"));
+    if let Art::StandIn(file) = art {
+        args.extend([
+            "--mcp-config".to_string(),
+            file.to_string_lossy().into_owned(),
+            "--strict-mcp-config".to_string(),
+        ]);
+    }
     match session {
         SessionArg::New(id) => args.extend(["--session-id".to_string(), id.clone()]),
         SessionArg::Resume(id) => args.extend(["--resume".to_string(), id.clone()]),
@@ -405,6 +461,7 @@ pub async fn idle_guard(folder: &Path) -> Result<tokio::sync::MutexGuard<'static
 
 /// Starts a send in the background. One that overlaps another gets its own
 /// session and, in a Git project, its own worktree.
+#[allow(clippy::too_many_arguments)]
 pub async fn start(
     pool: &SqlitePool,
     project_id: Uuid,
@@ -413,6 +470,7 @@ pub async fn start(
     body: &str,
     plan: bool,
     minutes: u32,
+    art: Art,
 ) -> Result<(), ApiError> {
     let minutes = minutes.clamp(1, MAX_MINUTES);
     let _guard = START.lock().await;
@@ -422,6 +480,9 @@ pub async fn start(
     // Only one send at a time works in the project's folder, and it continues
     // the project's session: one session cannot serve two runs at once.
     let folder_busy = running.iter().any(|job| job.tree.is_none());
+    if art != Art::Off && !running.is_empty() {
+        return Err(ApiError::BadRequest(BUSY_FOR_ART.to_string()));
+    }
     let existing = PmProject::session_id(pool, project_id).await?;
     let resumed = existing.is_some() && !folder_busy;
     let session_id = match (resumed, existing) {
@@ -446,7 +507,7 @@ pub async fn start(
     fs::write(dir.join("message.txt"), body).map_err(io_error)?;
     // The project's own rules, if it has any.
     let rules = pm_rules::enforcement(project_id, folder, &id, body).await?;
-    let (program, mut args) = claude_command(&session, plan).await?;
+    let (program, mut args) = claude_command(&session, plan, &art).await?;
     args.extend(rules.args.clone());
 
     let (tree, base) = if folder_busy && pm_worktree::usable(folder) {
@@ -637,7 +698,7 @@ fn rules_note(home: Option<PathBuf>) -> String {
     }
 }
 
-fn home_dir() -> Option<PathBuf> {
+pub(crate) fn home_dir() -> Option<PathBuf> {
     std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
         .map(PathBuf::from)
@@ -650,9 +711,10 @@ fn io_error(error: std::io::Error) -> ApiError {
 async fn claude_command(
     session: &SessionArg,
     plan: bool,
+    art: &Art,
 ) -> Result<(PathBuf, Vec<String>), ApiError> {
     CommandBuilder::new("claude")
-        .params(reply_args(session, plan))
+        .params(reply_args(session, plan, art))
         .build_initial()
         .map_err(|e| ApiError::BadRequest(e.to_string()))?
         .into_resolved()
@@ -995,7 +1057,7 @@ async fn finish_tree(
     let rules = pm_rules::enforcement(project_id, folder, &job.id, &message)
         .await
         .map_err(|e| e.to_string())?;
-    let (program, mut args) = claude_command(&session, job.plan)
+    let (program, mut args) = claude_command(&session, job.plan, &Art::Off)
         .await
         .map_err(|e| e.to_string())?;
     args.extend(rules.args);
@@ -1479,7 +1541,7 @@ mod tests {
 
     #[test]
     fn sends_skip_permission_prompts_and_use_the_sonnet_constant() {
-        let args = reply_args(&SessionArg::New("abc".into()), false);
+        let args = reply_args(&SessionArg::New("abc".into()), false, &Art::Off);
         assert!(args.contains(&"--dangerously-skip-permissions".to_string()));
         let model = args.iter().position(|a| a == "--model").unwrap();
         assert_eq!(args[model + 1], REPLY_MODEL);
@@ -1491,7 +1553,7 @@ mod tests {
 
     #[test]
     fn sends_ask_for_simple_and_technical_versions() {
-        let args = reply_args(&SessionArg::Resume("abc".into()), false);
+        let args = reply_args(&SessionArg::Resume("abc".into()), false, &Art::Off);
         let flag = args.iter().position(|a| a == "--append-system-prompt");
         let appended = &args[flag.unwrap() + 1];
         assert!(appended.starts_with(PROJECT_RULES) && appended.ends_with(REPLY_FORMAT));
@@ -1515,8 +1577,29 @@ mod tests {
     }
 
     #[test]
+    fn only_generate_sends_get_lovable() {
+        let list = |art: &Art| {
+            let args = reply_args(&SessionArg::Resume("abc".into()), false, art);
+            // The Windows command line has a limit of 8191 characters.
+            assert!(args.join(" ").len() < 7700, "{}", args.join(" ").len());
+            let at = args.iter().position(|a| a == "--disallowedTools").unwrap();
+            let blocked: Vec<String> = args[at + 1].split(',').map(String::from).collect();
+            (args, blocked)
+        };
+        let whole = "mcp__claude_ai_Lovable".to_string();
+        assert!(list(&Art::Off).1.contains(&whole));
+        let (args, blocked) = list(&Art::Lovable);
+        assert!(!blocked.contains(&whole));
+        assert!(blocked.contains(&"mcp__claude_ai_Lovable__deploy_project".to_string()));
+        assert!(!args.iter().any(|a| a == "--strict-mcp-config"));
+        let (args, blocked) = list(&Art::StandIn(PathBuf::from("fake.json")));
+        assert!(blocked.contains(&whole));
+        assert!(args.iter().any(|a| a == "--strict-mcp-config"));
+    }
+
+    #[test]
     fn plan_mode_can_only_change_pm_files() {
-        let args = reply_args(&SessionArg::New("abc".into()), true);
+        let args = reply_args(&SessionArg::New("abc".into()), true, &Art::Off);
         assert!(!args.iter().any(|a| a == "--dangerously-skip-permissions"));
         let mode = args.iter().position(|a| a == "--permission-mode").unwrap();
         assert_eq!(args[mode + 1], "dontAsk");
@@ -1529,7 +1612,7 @@ mod tests {
 
     #[test]
     fn later_sends_resume_the_project_session() {
-        let args = reply_args(&SessionArg::Resume("abc".into()), false);
+        let args = reply_args(&SessionArg::Resume("abc".into()), false, &Art::Off);
         let resume = args.iter().position(|a| a == "--resume").unwrap();
         assert_eq!(args[resume + 1], "abc");
         assert!(!args.iter().any(|a| a == "--session-id"));

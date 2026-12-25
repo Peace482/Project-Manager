@@ -20,7 +20,7 @@ use utils::response::ApiResponse;
 use uuid::Uuid;
 
 use super::{
-    pm_attach, pm_options,
+    pm_attach, pm_images, pm_options,
     pm_reply::{
         self, JobView, REPLY_MARK, ReplyStatus, RunUsage, changed_from_header, usage_from_header,
     },
@@ -256,6 +256,7 @@ pub async fn send_to_claude(
         &body,
         options.plan,
         options.minutes.unwrap_or(pm_reply::DEFAULT_MINUTES),
+        pm_reply::Art::Off,
     )
     .await?;
     let status = pm_reply::statuses(&folder)
@@ -644,6 +645,23 @@ pub fn router() -> Router<DeploymentImpl> {
             post(pm_attach::attach).layer(DefaultBodyLimit::max(pm_attach::MAX_FILE_BYTES)),
         )
         .route("/projects/{project_id}/files/{name}", get(pm_attach::file))
+        .route(
+            "/projects/{project_id}/refs",
+            get(pm_images::refs_handler).put(pm_images::set_refs_handler),
+        )
+        .route(
+            "/projects/{project_id}/refs/files",
+            post(pm_images::add_ref_handler)
+                .layer(DefaultBodyLimit::max(pm_attach::MAX_FILE_BYTES)),
+        )
+        .route(
+            "/projects/{project_id}/refs/files/{name}",
+            get(pm_images::ref_file_handler).delete(pm_images::remove_ref_handler),
+        )
+        .route(
+            "/projects/{project_id}/generate",
+            get(pm_images::plan_handler).post(pm_images::generate_handler),
+        )
         .route(
             "/projects/{project_id}/options",
             get(pm_options::list_handler),

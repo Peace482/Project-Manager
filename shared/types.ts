@@ -80,6 +80,22 @@ export type OptionSet = { folder: string, title: string, options: Array<MediaOpt
 
 export type PickOption = { number: number, };
 
+export type RefsView = { enabled: boolean, files: Array<string>, };
+
+export type UseRefs = { enabled: boolean, };
+
+export type GeneratePlan = { ref_pictures: number, studio: boolean, 
+/**
+ * True when the Lovable art project does not exist yet.
+ */
+new_project: boolean, 
+/**
+ * True when a test stand-in is used and nothing can be spent.
+ */
+stand_in: boolean, };
+
+export type GenerateImage = { description: string, };
+
 export type CreateInboxEntry = { text: string, };
 
 export type InboxItem = { filename: string, saved: string | null, body: string, 
