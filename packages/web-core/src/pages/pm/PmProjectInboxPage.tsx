@@ -15,6 +15,7 @@ import { formatUsage } from './format-usage';
 import { ProjectStatusPanel } from './ProjectStatusPanel';
 import { RulesBox } from './RulesBox';
 import { ProjectTools } from './ProjectTools';
+import { OptionSets } from './OptionSets';
 import { splitReply } from './split-reply';
 import { appendSpoken } from './voice-audio';
 import { VoiceButton } from './VoiceButton';
@@ -287,6 +288,23 @@ export function PmProjectInboxPage() {
         {/* Keyed, so a half-typed rule never moves to another project. */}
         {projectId && <RulesBox key={projectId} projectId={projectId} />}
         {projectId && <ProjectTools key={projectId} projectId={projectId} />}
+
+        {projectId && (
+          <OptionSets
+            key={projectId}
+            projectId={projectId}
+            disabled={sendBlocked}
+            onSend={async (message) => {
+              // Shown in the box as it goes; text already there is left alone.
+              setText((current) => (current.trim() === '' ? message : current));
+              await sendMutation.mutateAsync({
+                text: message,
+                plan: false,
+                minutes,
+              });
+            }}
+          />
+        )}
 
         <section className="space-y-3 rounded-sm border p-base">
           <h2 className="text-base font-medium text-high">Inbox</h2>

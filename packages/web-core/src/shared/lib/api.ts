@@ -23,6 +23,8 @@ import {
   CreateTag,
   DirectoryListResponse,
   PmProject,
+  OptionSet,
+  PickOption,
   DirectoryEntry,
   ExecutionProcess,
   ExecutionProcessRepoState,
@@ -1058,6 +1060,23 @@ export const pmApi = {
       }
     );
     return handleApiResponse<{ path: string }>(response);
+  },
+
+  listOptions: async (projectId: string): Promise<OptionSet[]> => {
+    const response = await makeRequest(`/api/pm/projects/${projectId}/options`);
+    return handleApiResponse<OptionSet[]>(response);
+  },
+
+  pickOption: async (
+    projectId: string,
+    set: string,
+    data: PickOption
+  ): Promise<string[]> => {
+    const response = await makeRequest(
+      `/api/pm/projects/${projectId}/options/${encodeURIComponent(set)}/pick`,
+      { method: 'POST', body: JSON.stringify(data) }
+    );
+    return handleApiResponse<string[]>(response);
   },
 
   listProjects: async (): Promise<ProjectView[]> => {

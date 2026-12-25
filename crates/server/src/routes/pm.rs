@@ -20,7 +20,7 @@ use utils::response::ApiResponse;
 use uuid::Uuid;
 
 use super::{
-    pm_attach,
+    pm_attach, pm_options,
     pm_reply::{
         self, JobView, REPLY_MARK, ReplyStatus, RunUsage, changed_from_header, usage_from_header,
     },
@@ -424,9 +424,13 @@ pub fn split_entry(raw: &str) -> (HashMap<String, String>, String) {
 pub fn scaffold_project(folder: &Path, name: &str, today: &str) -> std::io::Result<()> {
     let pm_dir = folder.join("pm");
     fs::create_dir_all(&pm_dir)?;
+    // A project with its own spec may keep its decisions there, so an empty
+    // decisions file is only made along with a new spec.
+    if !pm_dir.join("SPEC.md").exists() {
+        write_if_missing(&pm_dir.join("DECISIONS.md"), &decisions_template(name))?;
+    }
     write_if_missing(&pm_dir.join("SPEC.md"), &spec_template(name, today))?;
     write_if_missing(&pm_dir.join("STATUS.md"), &status_template(name))?;
-    write_if_missing(&pm_dir.join("DECISIONS.md"), &decisions_template(name))?;
     write_if_missing(&pm_dir.join("AGENTS.md"), &agents_template(name))?;
     write_if_missing(&folder.join("CLAUDE.md"), "@pm/AGENTS.md\n")
 }
@@ -459,7 +463,7 @@ fn status_template(name: &str) -> String {
 
 fn agents_template(name: &str) -> String {
     format!(
-        "# Working rules for {name}\n\nThe spec is [SPEC.md](SPEC.md), the decisions are in [DECISIONS.md](DECISIONS.md) and the checklist is [STATUS.md](STATUS.md).\n\n## Direction\n- What the owner says in the inbox is the source of truth.\n- Update SPEC.md, STATUS.md and DECISIONS.md from what the owner says. Dates are day only: YYYY-MM-DD, never times.\n- If the owner completely reverses an earlier decision, ask once and change nothing until they answer.\n\n## Doing the work\n- Work only on the checklist item the owner asks for, never the whole list.\n- Explain in plain, simple words.\n\n## Keeping pm/ tidy\n- The only permanent files in pm/ are SPEC.md, STATUS.md, AGENTS.md and DECISIONS.md.\n- Put each job's plan, progress and report in its own folder in pm/runs/, named with the date as YYYY-MM-DD and a short name, for example pm/runs/2026-01-31-add-sounds/.\n- Update STATUS.md instead of making new files at the top of pm/.\n"
+        "# Working rules for {name}\n\nThe spec is [SPEC.md](SPEC.md), the decisions are in [DECISIONS.md](DECISIONS.md) and the checklist is [STATUS.md](STATUS.md).\n\n## Direction\n- What the owner says in the inbox is the source of truth.\n- Update SPEC.md, STATUS.md and DECISIONS.md from what the owner says. Dates are day only: YYYY-MM-DD, never times.\n- If the owner completely reverses an earlier decision, ask once and change nothing until they answer.\n\n## Doing the work\n- Work only on the checklist item the owner asks for, never the whole list.\n- Explain in plain, simple words.\n- Commit after every change the owner approves.\n- Free tools only.\n- Never download audio or video from YouTube or from anywhere I don't have the rights to.\n\n## Choices to look at or listen to\n- For anything visual, audio or about game feel, make 3 to 5 options in pm/options/, stop, and wait for my pick.\n- Each set is a folder pm/options/YYYY-MM-DD-short-name/ holding the files (png, jpg, webp, gif, svg, wav, mp3, ogg or m4a; a 3D model as a screenshot) and OPTIONS.md: a heading with the question, then one numbered line for each choice, in order, with its file name and one plain sentence.\n\n## Keeping pm/ tidy\n- The only permanent files in pm/ are SPEC.md, STATUS.md, AGENTS.md and DECISIONS.md.\n- Put each job's plan, progress and report in its own folder in pm/runs/, named with the date as YYYY-MM-DD and a short name, for example pm/runs/2026-01-31-add-sounds/.\n- Update STATUS.md instead of making new files at the top of pm/.\n"
     )
 }
 
@@ -503,13 +507,13 @@ pub async fn status_handler(
     })))
 }
 
-/// Makes sure `pm/.gitignore` leaves out the inbox and the send jobs. Lines
-/// already there are kept.
+/// Makes sure `pm/.gitignore` leaves out the inbox, the send jobs, the choice
+/// files and the reference pictures. Lines already there are kept.
 pub(crate) fn ensure_gitignore(pm_dir: &Path) -> std::io::Result<()> {
     let path = pm_dir.join(".gitignore");
     let existing = fs::read_to_string(&path).unwrap_or_default();
     let mut text = existing.clone();
-    for line in ["inbox/", "jobs/"] {
+    for line in ["inbox/", "jobs/", "options/", "refs/"] {
         if !existing.lines().any(|l| l.trim() == line) {
             if !text.is_empty() && !text.ends_with('\n') {
                 text.push('\n');
@@ -640,6 +644,18 @@ pub fn router() -> Router<DeploymentImpl> {
             post(pm_attach::attach).layer(DefaultBodyLimit::max(pm_attach::MAX_FILE_BYTES)),
         )
         .route("/projects/{project_id}/files/{name}", get(pm_attach::file))
+        .route(
+            "/projects/{project_id}/options",
+            get(pm_options::list_handler),
+        )
+        .route(
+            "/projects/{project_id}/options/{set}/pick",
+            post(pm_options::pick_handler),
+        )
+        .route(
+            "/projects/{project_id}/options/{set}/{name}",
+            get(pm_options::file_handler),
+        )
         .route("/projects", get(list_pm_projects).post(create_pm_project))
         .route("/projects/{project_id}", delete(delete_pm_project))
         .route("/projects/{project_id}/tidy", post(pm_tidy::tidy_handler))
@@ -693,7 +709,7 @@ mod tests {
         assert_ne!(a.filename, b.filename);
 
         let gitignore = fs::read_to_string(dir.path().join("pm/.gitignore")).unwrap();
-        assert_eq!(gitignore, "inbox/\njobs/\n");
+        assert_eq!(gitignore, "inbox/\njobs/\noptions/\nrefs/\n");
 
         let listed = read_inbox(dir.path()).unwrap();
         assert_eq!(listed.len(), 2);
@@ -711,7 +727,7 @@ mod tests {
         save_entry(dir.path(), "hello", Local::now()).unwrap();
 
         let gitignore = fs::read_to_string(dir.path().join("pm/.gitignore")).unwrap();
-        assert_eq!(gitignore, "custom\ninbox/\njobs/\n");
+        assert_eq!(gitignore, "custom\ninbox/\njobs/\noptions/\nrefs/\n");
     }
 
     #[test]
@@ -788,7 +804,14 @@ mod tests {
         let rules = fs::read_to_string(dir.path().join("pm/AGENTS.md")).unwrap();
         assert!(rules.contains("ask once"));
         assert!(rules.contains("pm/runs/"));
-        assert!(dir.path().join("pm/DECISIONS.md").is_file());
+        assert!(rules.contains("make 3 to 5 options in pm/options/"));
+        assert!(rules.contains("from YouTube"));
+        assert!(rules.contains("Free tools only"));
+        // Its own spec may hold the decisions, so no empty file appears.
+        assert!(!dir.path().join("pm/DECISIONS.md").exists());
+        let new = tempfile::tempdir().unwrap();
+        scaffold_project(new.path(), "Shed", "2026-12-22").unwrap();
+        assert!(new.path().join("pm/DECISIONS.md").is_file());
         let claude = fs::read_to_string(dir.path().join("CLAUDE.md")).unwrap();
         assert_eq!(claude, "@pm/AGENTS.md\n");
     }

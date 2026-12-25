@@ -40,6 +40,20 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - Tidy waits while a send is running.
 - HANDOFF.md is left out of Git, and lists recent send titles when there are no job reports.
 
+### Choices, sounds and pictures (added 2026-12-25)
+- [x] A. Choices with a picture, a sound or a 3D screenshot each; picking one moves the others aside (2026-12-25)
+- [ ] B. A Sound options button that looks for sounds with Roblox Studio
+- [ ] C. Add a sound file and get its words in the message box
+- [ ] D. Reference photos, and a Generate image button that uses Lovable
+- [ ] E. Write it all up
+
+### Choices made on 2026-12-25 (without asking)
+- A 3D model is shown as a screenshot picture; there is no 3D viewer.
+- pm/options/ is left out of Git, like pm/refs/, so picture and sound files do not pile up in the history.
+- A set that has been answered gets a PICKED.txt and is no longer shown. Moved files go to pm/options/_discarded/.
+- Lovable is blocked for every ordinary send, because it spends credits.
+- An empty DECISIONS.md is now made only for a brand new project, not beside a spec that already holds the decisions.
+
 ### More credits, so work never stops (plan: [PLAN-more-credits.md](PLAN-more-credits.md))
 - [x] Write the plan (2026-12-24)
 - [ ] Say when Claude's limit is reached, and when it resets

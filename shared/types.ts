@@ -70,6 +70,16 @@ export type HandoffResult = { path: string,
  */
 opened: boolean, };
 
+export type MediaOption = { number: number, description: string, 
+/**
+ * A file in the set's folder. `None` for a choice with nothing to show.
+ */
+file: string | null, };
+
+export type OptionSet = { folder: string, title: string, options: Array<MediaOption>, };
+
+export type PickOption = { number: number, };
+
 export type CreateInboxEntry = { text: string, };
 
 export type InboxItem = { filename: string, saved: string | null, body: string, 

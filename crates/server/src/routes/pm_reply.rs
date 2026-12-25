@@ -38,7 +38,7 @@ pub const REPLY_MODEL: &str = "sonnet";
 /// Keeps each project's spec and checklist in step with what the owner says.
 /// Sent with every message, so a project with its own instructions gets them
 /// too. Same limits as `REPLY_FORMAT`.
-const PROJECT_RULES: &str = "If this project has pm/SPEC.md and pm/STATUS.md, they are its plan: the spec and the checklist. Decisions go in pm/DECISIONS.md when there is one, otherwise in the spec. Keep pm/ tidy: the only permanent files in it are SPEC.md, STATUS.md, AGENTS.md and DECISIONS.md, and the plan, progress and report of one job go in their own folder under pm/runs/, named with the date as YYYY-MM-DD and a short name. What the owner says is the source of truth: when a message changes direction, adds a wish or settles a question, update both files in the same turn, and tick an item when it is done. Telling you about the project, or what to do first, counts: record each thing to do as a line starting - [ ] in the order the owner wants, and writing it down is not building it. If STATUS.md has no checklist items yet, make the list from what is in the project folder and what the owner has said. Keep a short section in STATUS.md headed What you can do now, above the checklist, saying in plain words what works today. Dates are day only. If a message completely reverses an earlier decision, ask once and change nothing until the owner answers. Work only on what the message asks for, not the whole checklist, unless it asks for that. If the message is only talk or a question, answer it and build nothing.";
+const PROJECT_RULES: &str = "If this project has pm/SPEC.md and pm/STATUS.md, they are its plan: the spec and the checklist. Decisions go in pm/DECISIONS.md when there is one, otherwise in the spec. Keep pm/ tidy: the only permanent files in it are SPEC.md, STATUS.md, AGENTS.md and DECISIONS.md, and the plan, progress and report of one job go in their own folder under pm/runs/, named with the date as YYYY-MM-DD and a short name. What the owner says is the source of truth: when a message changes direction, adds a wish or settles a question, update both files in the same turn, and tick an item when it is done. Telling you about the project, or what to do first, counts: record each thing to do as a line starting - [ ] in the order the owner wants, and writing it down is not building it. If STATUS.md has no checklist items yet, make the list from what is in the project folder and what the owner has said. Keep a short section in STATUS.md headed What you can do now, above the checklist, saying in plain words what works today. Dates are day only. If a message completely reverses an earlier decision, ask once and change nothing until the owner answers. Work only on what the message asks for, not the whole checklist, unless it asks for that. If the message is only talk or a question, answer it and build nothing. Choices with pictures or sounds go in a new folder pm/options/YYYY-MM-DD-short-name/ with the files and an OPTIONS.md: a heading line starting with # and the question, then one numbered line for each choice giving its file name and one plain sentence. Then stop and wait for the pick.";
 /// Asks Claude for a simple and a technical version of each answer. The page
 /// splits on the two markers. Kept to one line with no quotes or shell symbols,
 /// so it passes safely as a command argument on Windows.
@@ -226,6 +226,10 @@ const PLAN_TOOLS: &str = "Read,Glob,Grep,Edit(pm/**),Write(pm/**)";
 /// is left in, so progress can be recorded.
 const BLOCKED_TOOLS: &str = "mcp__claude_ai_gitlab__accept_merge_request,mcp__claude_ai_gitlab__add_branch,mcp__claude_ai_gitlab__apply_suggestion,mcp__claude_ai_gitlab__delete_pipeline,mcp__claude_ai_gitlab__fork_repository,mcp__claude_ai_gitlab__link_work_items,mcp__claude_ai_gitlab__save_merge_request,mcp__claude_ai_gitlab__save_merge_request_review,mcp__claude_ai_gitlab__save_note,mcp__claude_ai_gitlab__save_pipeline,mcp__claude_ai_gitlab__save_pipeline_job,mcp__claude_ai_gitlab__save_project,mcp__claude_ai_gitlab__save_todo,mcp__claude_ai_gitlab__save_work_item,mcp__claude_ai_gitlab__save_work_item_saved_view";
 
+/// Lovable costs credits, so a send only gets it when the owner presses
+/// Generate. Naming a server blocks all of its tools.
+const LOVABLE: &str = "mcp__claude_ai_Lovable,mcp__lovable,mcp__Lovable";
+
 /// Arguments for a send. The message is sent on stdin.
 /// Build mode (the default) has full access, the same as the app's own
 /// launcher. Plan mode only lets Claude change files under pm/.
@@ -246,7 +250,7 @@ fn reply_args(session: &SessionArg, plan: bool) -> Vec<String> {
     args.extend(
         [
             "--disallowedTools",
-            BLOCKED_TOOLS,
+            &format!("{BLOCKED_TOOLS},{LOVABLE}"),
             "--model",
             REPLY_MODEL,
             "--append-system-prompt",
@@ -1497,6 +1501,12 @@ mod tests {
         assert!(args[blocked + 1].contains("gitlab__save_project"));
         assert!(!args[blocked + 1].contains("gitlab__add_commit"));
         assert!(!args[blocked + 1].contains("get_repository_file"));
+        // No ordinary send can spend Lovable credits.
+        assert!(
+            args[blocked + 1]
+                .split(',')
+                .any(|t| t == "mcp__claude_ai_Lovable")
+        );
         assert!(!PROJECT_RULES.contains(['\n', '"', '%', '&', '|', '<', '>', '^']));
         assert!(REPLY_FORMAT.contains("[[SIMPLE]]"));
         assert!(REPLY_FORMAT.contains("[[TECHNICAL]]"));

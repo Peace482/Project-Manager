@@ -22,6 +22,7 @@ pub mod oauth;
 pub mod organizations;
 pub mod pm;
 pub mod pm_attach;
+pub mod pm_options;
 pub mod pm_reply;
 pub mod pm_rules;
 pub mod pm_tidy;
