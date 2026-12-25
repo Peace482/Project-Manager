@@ -57,7 +57,7 @@ Each project can have rules that limit what Claude does there.
 
 ### Tidy and share
 - pm/ keeps only SPEC.md, STATUS.md, AGENTS.md and DECISIONS.md at the top; each job's files go in pm/runs/<date-name>/.
-- **Tidy** moves older job files (LONG-RUN*, REPORT*, BUILD*, PLAN*, *-PROGRESS) into pm/archive/. It deletes nothing.
+- **Tidy** moves older job files (LONG-RUN*, REPORT*, BUILD*, PLAN*, *-PROGRESS) into pm/archive/. It deletes nothing, and never moves the checklist, a status or to-do file, or a file that SPEC.md or STATUS.md points to.
 - **Handoff** writes pm/HANDOFF.md (goal, checklist, latest decisions, recent work) to paste into another chat, and opens the folder. Nothing from pm/inbox goes in.
 
 ### Choices, sounds and pictures (added 2026-12-25)
@@ -67,21 +67,21 @@ Each project can have rules that limit what Claude does there.
 - The app serves only those file types, and only from that project's own `pm/options/`.
 - New projects get the rule: for anything visual, audio or about game feel, make 3 to 5 options, stop and wait; commit after every approved change; free tools only; never download audio or video from YouTube or anywhere without the rights. Every send is also told the OPTIONS.md format.
 
-**Sound options.** A button asks what the sound is for and sends a message: find 5 free sound effects in the Roblox Creator Store, put them in `SoundService/SoundOptions` as Option1 to Option5, copy each file into a choices folder if Roblox allows, list asset ID, length, creator and a line for each, and wait. The pick puts that sound in the game and deletes the rest in Studio.
-- Files can be copied to the PC: Roblox's own download call, made through the Studio connection, gave a playable file for a free store sound (tried once, 2026-12-25). The copy is only for listening before the pick.
-- It needs Studio open, and a send working in the project's folder (a send working in a copy has no Studio connection).
+**Where the tools are.** A "Game development" drop-down beside Tidy and Handoff holds Sound options and Generate image; either or both can be open. Everything they do can also be asked for in the inbox.
 
-**Sound file to words.** A button takes m4a, mp3, wav or ogg. The browser unpacks it and the same Whisper as the mic turns it into words in the message box, on this PC. Long files go in pieces of up to 10 minutes. No ffmpeg is needed.
+**Sound options.** A form asks what the sound is for and searches with those words as typed (a leading "sound for" is dropped), then: 5 free sound effects from the Roblox Creator Store in `SoundService/SoundOptions`, files copied into a choices folder if Roblox allows, and a wait for the pick. In the inbox, asking for sound options does the same.
+- Files can be copied to the PC with Roblox's own download call through the Studio connection (tried once, 2026-12-25). The copy is only for listening before the pick.
+- It needs Studio open, and a send working in the project's folder.
 
-**Reference photos.** A per-project setting, off by default. When on, the project page takes pictures by drag and drop or a file chooser into `pm/refs/`, which Git ignores.
+**Generate image.** The form has a box for pictures of what is already made, a box for pictures of what is wanted, and a text box. Any of them can be left blank, though not all three. The words win over the pictures. With nothing in "already made", Studio is looked at for things to match.
+- In the inbox: paste pictures and say what each is for. A box "Let this message make pictures with Lovable (spends credits)" appears when the message mentions pictures, and starts ticked when a sentence asks for one. It can be changed before Send. Without the tick, Lovable is blocked.
 
-**Generate image.** The first press only shows what will be used; the second starts a send with a brief: the description, the goal and style notes from this file, the reference photos when the setting is on, and then also fresh Studio screenshots in `pm/refs/auto/`. Lovable makes 3 to 5 PNG pictures in one shared "Art assets" project, created on the first press, and they become a set of choices.
-- **Spending:** Lovable is blocked for every other send. A Generate send cannot publish, share, delete or approve anything in Lovable.
+- **Spending:** Lovable is blocked unless Generate was pressed or the inbox box was ticked. Such a send cannot publish, share, delete or approve anything in Lovable.
 - **Free:** everything else here. It uses the Claude subscription like any send. Lovable uses the owner's Lovable credits.
-- **Where the app keeps its own notes:** `.project-manager/` in the home folder (the setting, and the art project's id).
+- **Where the app keeps its own notes:** `.project-manager/` in the home folder (the art project's id).
 - **Testing:** a file `.project-manager/lovable-fake.json` (MCP server settings) makes Generate use a stand-in instead, and the page says so.
 
-**Not verified:** Generate with the real Lovable (never called during the build), including whether its pictures download and what they cost. The Sound options message has not been run as a real send. The screenshot step has not been tried.
+**Not verified:** Generate with the real Lovable (never called during the build), including whether its pictures download and what they cost. The inbox route was tested with the stand-in. The Sound options message has not been run as a real send. The screenshot step has not been tried.
 
 **Not enforced:** the block covers the Claude that runs a send. A send could still reach Lovable by starting another Claude from a command, or press Generate by calling the app's own address. Nothing does either by itself.
 
@@ -162,6 +162,11 @@ Each project can have rules that limit what Claude does there.
 - **2026-12-25:** Choices can hold pictures, sounds and 3D screenshots, read from `pm/options/`.
 - **2026-12-25:** Free tools only. The one paid exception is Lovable, and only when the owner presses a Generate button; never automatically.
 - **2026-12-25:** Images are made through Lovable from inside this app (replaces "image work stays in Claude chats" from 2026-12-21).
+
+- **2026-12-25:** Game tools sit in a "Game development" drop-down, and the inbox can do everything they do, including making pictures (replaces "only from a Generate button").
+- **2026-12-25:** Sound file to words and the "Use reference photos" setting are removed; reference pictures go with each request.
+- **2026-12-25:** Tidy never touches the checklist.
+- **2026-12-25:** PersonalOS keeps a current record of all projects, so a phone chat knows what is going on.
 
 ## Not yet decided
 - Which worker comes second. It depends on the paid plans the owner has.

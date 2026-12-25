@@ -8,9 +8,8 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - Ask about your GitLab projects from any send.
 - New work in a project with a GitHub copy is saved and uploaded right away (Build sends).
 - Pick between pictures, sounds or 3D screenshots on the project page.
-- Press Sound options to have sounds looked up in Roblox Studio.
-- Turn a sound file (m4a, mp3, wav, ogg) into words in the message box.
-- Keep reference photos for a project, and press Generate image to have Lovable draw choices (not yet tried with the real Lovable).
+- Open Game development for Sound options and Generate image, or ask for either in the inbox (pictures not yet tried with the real Lovable).
+- Ask Claude on the phone what is going on: PersonalOS keeps a current record.
 
 ## Now, in this order
 ### A. Make the project public
@@ -52,6 +51,15 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - [ ] Press Generate for the first time with the real Lovable, and check the pictures arrive
 - [x] E. Write it all up (2026-12-25)
 
+### Changes asked for on 2026-12-25
+- [x] Tidy never touches the checklist (2026-12-25)
+- [x] Sound options and Generate image in a Game development drop-down beside Tidy and Handoff (2026-12-25)
+- [x] Sound options searches with my words as typed (2026-12-25)
+- [x] Generate image: a box for what I have, a box for what I want, and notes; no reference photo setting (2026-12-25)
+- [x] Make pictures and sound options from the inbox too (2026-12-25; fake Lovable only)
+- [x] Remove Sound file to words (2026-12-25)
+- [x] A current record of all projects in PersonalOS (2026-12-25)
+
 ### Choices made on 2026-12-25 (without asking)
 - A 3D model is shown as a screenshot picture; there is no 3D viewer.
 - pm/options/ is left out of Git, like pm/refs/, so picture and sound files do not pile up in the history.
@@ -59,12 +67,10 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - Lovable is blocked for every ordinary send, because it spends credits.
 - Roblox sounds can be copied to the PC with Roblox's own download call (tried once through Studio, then deleted). The copy is only for listening before the pick.
 - The sound button was not used to insert anything into the game during the build.
-- Sound files are unpacked by the browser, so ffmpeg is not needed (it is not installed on this PC). Long files go to Whisper in pieces of up to 10 minutes, cut at a pause.
-- The new button is "Sound file to words"; "Add files" still attaches a sound file as it is.
 - Lovable is already connected through the Claude account, so no second copy was added at user scope and no new sign-in is needed.
 - One Lovable art project is shared by all projects. Its id is kept in the home folder.
 - Generate waits until no other send is running, so paid-for pictures cannot be lost in a clash.
-- Studio screenshots are taken only when "Use reference photos" is on, since they are reference pictures too.
+- Studio is looked at for things to match only when the "already made" box is left blank.
 - A Generate send still cannot publish, share, delete or approve anything in Lovable.
 - Testing the fake Lovable showed a request could be charged twice for a new project; the request now says to create the project and ask in one step.
 - An empty DECISIONS.md is now made only for a brand new project, not beside a spec that already holds the decisions.
@@ -82,7 +88,7 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - [ ] Fix: a second send that changes the app's own code can end as failed, because the app restarts while finishing it
 - [x] Add any kind of file; pictures and sound show in the message (2026-12-24)
 - [x] Every project gets a checklist, filled from what I say (2026-12-24)
-- [x] Sound files: write down the words so Claude can use them (2026-12-25)
+- [x] Sound files: write down the words so Claude can use them (2026-12-25; removed the same day, not wanted)
 - [ ] Clear out added files that are never used
 - [ ] Image and sound generation, offered as choices in answers
 

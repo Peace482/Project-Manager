@@ -40,10 +40,13 @@ const DECISIONS: usize = 10;
 const JOBS: usize = 3;
 const JOB_LINES: usize = 15;
 
+/// Words that mark a file as part of the checklist, which Tidy never moves.
+const CHECKLIST: [&str; 3] = ["STATUS", "CHECKLIST", "TODO"];
+
 /// True for a file a single job left at the top of pm/.
 fn is_job_file(name: &str) -> bool {
     let upper = name.to_uppercase();
-    if PERMANENT.contains(&upper.as_str()) {
+    if PERMANENT.contains(&upper.as_str()) || CHECKLIST.iter().any(|word| upper.contains(word)) {
         return false;
     }
     let stem = upper.rsplit_once('.').map_or(upper.as_str(), |(s, _)| s);
@@ -79,6 +82,9 @@ pub fn tidy(folder: &Path) -> std::io::Result<Vec<String>> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
         Err(e) => return Err(e),
     };
+    // A file the checklist or the spec points to is part of them.
+    let plan = (read(pm.join("STATUS.md")) + &read(pm.join("SPEC.md"))).to_lowercase();
+    names.retain(|name| !plan.contains(&name.to_lowercase()));
     names.sort();
     let archive = pm.join("archive");
     let mut moved = Vec::new();
@@ -374,6 +380,19 @@ mod tests {
         assert_eq!(kept("LONG-RUN.md"), "archive/LONG-RUN.md");
         assert_eq!(kept("LONG-RUN-2.md"), "LONG-RUN.md");
         assert!(tidy(root).unwrap().is_empty());
+    }
+
+    #[test]
+    fn tidy_leaves_the_checklist_and_what_it_points_to() {
+        let dir = tempfile::tempdir().unwrap();
+        let pm = dir.path().join("pm");
+        put(&pm, "STATUS.md", "- [ ] See [the plan](PLAN-credits.md)\n");
+        put(&pm, "PLAN-credits.md", "x");
+        put(&pm, "BUILD-CHECKLIST.md", "x");
+        put(&pm, "PLAN-old.md", "x");
+        assert_eq!(tidy(dir.path()).unwrap().len(), 1);
+        assert!(pm.join("PLAN-credits.md").is_file());
+        assert!(pm.join("BUILD-CHECKLIST.md").is_file());
     }
 
     #[test]

@@ -11,6 +11,7 @@ import { PrimaryButton } from '@vibe/ui/components/PrimaryButton';
 import { pmApi } from '@/shared/lib/api';
 import { parseChoices } from './next-choices';
 import { NextChoices } from './NextChoices';
+import { asksForPicture, mentionsPicture } from './asks-for-picture';
 import { formatUsage } from './format-usage';
 import { ProjectStatusPanel } from './ProjectStatusPanel';
 import { RulesBox } from './RulesBox';
@@ -18,7 +19,6 @@ import { ProjectTools } from './ProjectTools';
 import { OptionSets } from './OptionSets';
 import { SoundOptions } from './SoundOptions';
 import { GenerateImage } from './GenerateImage';
-import { RefPictures } from './RefPictures';
 import { splitReply } from './split-reply';
 import { appendSpoken } from './voice-audio';
 import { VoiceButton } from './VoiceButton';
@@ -28,7 +28,6 @@ import { recentSends } from './recent-sends';
 import { useFinishSound } from './finish-sound';
 import { FinishSoundPicker } from './FinishSoundPicker';
 import { AttachButton } from './AttachButton';
-import { SoundFileButton } from './SoundFileButton';
 import { AttachedFiles } from './AttachedFiles';
 import { splitAttached, withAttached } from './attached';
 import { AnswerText } from './AnswerText';
@@ -39,7 +38,13 @@ import { ERROR_TEXT } from './colors';
 const PM_PROJECTS_KEY = ['pm-projects'];
 
 /** What one send needs: the message text, the mode and the time limit. */
-type SendRequest = { text: string; plan: boolean; minutes: number };
+type SendRequest = {
+  text: string;
+  plan: boolean;
+  minutes: number;
+  /** The owner let this message use Lovable. */
+  art?: boolean;
+};
 /** How often the page checks while a send is running. */
 const RUNNING_POLL_MS = 2000;
 /** Most sends one project can run at once. Matches the server. */
@@ -93,6 +98,9 @@ export function PmProjectInboxPage() {
   // Build (the default) can change anything. Plan can change only pm/ files.
   const [planMode, setPlanMode] = useState(false);
   const [minutes, setMinutes] = useTimeLimit();
+  // The Lovable box: `null` until the owner changes it by hand.
+  const [artChoice, setArtChoice] = useState<boolean | null>(null);
+  useEffect(() => setArtChoice(null), [projectId]);
   const [sendError, setSendError] = useState<string | null>(null);
 
   const { data: projects } = useQuery({
@@ -166,12 +174,18 @@ export function PmProjectInboxPage() {
 
   // Send saves the message to the inbox, then gives it to Claude.
   const sendMutation = useMutation({
-    mutationFn: async ({ text: entryText, plan, minutes }: SendRequest) => {
+    mutationFn: async ({
+      text: entryText,
+      plan,
+      minutes,
+      art,
+    }: SendRequest) => {
       const saved = await pmApi.addInboxEntry(projectId!, { text: entryText });
-      await pmApi.sendToClaude(projectId!, saved.filename, plan, minutes);
+      await pmApi.sendToClaude(projectId!, saved.filename, plan, minutes, art);
     },
     onSuccess: (_result, { text: entryText }) => {
       setSendError(null);
+      setArtChoice(null);
       // Clear the box only if it still holds what was just sent, so text
       // typed while it was being sent is not lost.
       const sent = splitAttached(entryText);
@@ -247,16 +261,22 @@ export function PmProjectInboxPage() {
   // Up to MAX_SENDS sends at once; each message can only be answered once at a time.
   const sendBlocked = sendMutation.isPending || runningCount >= MAX_SENDS;
 
+  const offerArt = !planMode && (mentionsPicture(text) || artChoice !== null);
+  const art = offerArt && (artChoice ?? asksForPicture(text));
+  // Pictures are paid for, so they are never made beside another send.
+  const artWaits = art && runningCount > 0;
+
   const canSend =
     (text.trim() !== '' || attached.length > 0) &&
     !sendBlocked &&
+    !artWaits &&
     !attachMutation.isPending;
 
   const handleSend = () => {
     if (!canSend) return;
     setSendError(null);
     const message = withAttached(text, attached);
-    sendMutation.mutate({ text: message, plan: planMode, minutes });
+    sendMutation.mutate({ text: message, plan: planMode, minutes, art });
   };
 
   const shownJobs = jobs && recentSends(jobs, Date.now());
@@ -291,31 +311,30 @@ export function PmProjectInboxPage() {
 
         {/* Keyed, so a half-typed rule never moves to another project. */}
         {projectId && <RulesBox key={projectId} projectId={projectId} />}
-        {projectId && <ProjectTools key={projectId} projectId={projectId} />}
+        {projectId && (
+          <ProjectTools key={projectId} projectId={projectId}>
+            <SoundOptions
+              key={`sounds-${projectId}`}
+              disabled={sendBlocked}
+              onSend={(message) =>
+                sendMutation.mutateAsync({
+                  text: message,
+                  plan: false,
+                  minutes,
+                })
+              }
+            />
 
-        {projectId && (
-          <SoundOptions
-            key={`sounds-${projectId}`}
-            disabled={sendBlocked}
-            onSend={(message) =>
-              sendMutation.mutateAsync({ text: message, plan: false, minutes })
-            }
-          />
-        )}
-
-        {projectId && (
-          <GenerateImage
-            key={`generate-${projectId}`}
-            projectId={projectId}
-            disabled={runningCount > 0}
-            onStarted={() => {
-              void queryClient.invalidateQueries({ queryKey: jobsKey });
-              void queryClient.invalidateQueries({ queryKey: inboxKey });
-            }}
-          />
-        )}
-        {projectId && (
-          <RefPictures key={`refs-${projectId}`} projectId={projectId} />
+            <GenerateImage
+              key={`generate-${projectId}`}
+              projectId={projectId}
+              disabled={runningCount > 0}
+              onStarted={() => {
+                void queryClient.invalidateQueries({ queryKey: jobsKey });
+                void queryClient.invalidateQueries({ queryKey: inboxKey });
+              }}
+            />
+          </ProjectTools>
         )}
 
         {projectId && (
@@ -372,13 +391,6 @@ export function PmProjectInboxPage() {
             busy={attachMutation.isPending}
             onFiles={(files) => attachMutation.mutate(files)}
           />
-          {/* Keyed, so a file's words never land in another project's box. */}
-          <SoundFileButton
-            key={`sound-${projectId}`}
-            onText={(spoken) =>
-              setText((current) => appendSpoken(current, spoken))
-            }
-          />
           {sendError && (
             <p role="alert" className={`text-sm ${ERROR_TEXT}`}>
               {sendError}
@@ -415,6 +427,29 @@ export function PmProjectInboxPage() {
             </PrimaryButton>
           </div>
           <TimeLimit minutes={minutes} onChange={setMinutes} />
+          {offerArt && (
+            <div className="space-y-half">
+              <label className="flex items-center gap-half text-sm text-high">
+                <input
+                  type="checkbox"
+                  checked={art}
+                  onChange={(e) => setArtChoice(e.target.checked)}
+                />
+                Let this message make pictures with Lovable (spends credits)
+              </label>
+              {art && (
+                <p className="text-xs text-low">
+                  Say what each pasted picture is for. You get pictures to pick
+                  from under “Choose one”.
+                </p>
+              )}
+              {artWaits && (
+                <p className="text-xs text-low">
+                  Wait for the running sends to finish first.
+                </p>
+              )}
+            </div>
+          )}
           <PrimaryButton
             variant="default"
             onClick={handleSend}

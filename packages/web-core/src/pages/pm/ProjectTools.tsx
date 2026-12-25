@@ -1,12 +1,28 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BroomIcon, ExportIcon } from '@phosphor-icons/react';
+import {
+  BroomIcon,
+  CaretDownIcon,
+  ExportIcon,
+  GameControllerIcon,
+} from '@phosphor-icons/react';
 import { PrimaryButton } from '@vibe/ui/components/PrimaryButton';
 import { pmApi } from '@/shared/lib/api';
 import { ERROR_TEXT } from './colors';
 
-/** Tidy puts job files away; Handoff writes one file to share. */
-export function ProjectTools({ projectId }: { projectId: string }) {
+/**
+ * Tidy puts job files away; Handoff writes one file to share. The game
+ * development tools sit in a drop-down beside them.
+ */
+export function ProjectTools({
+  projectId,
+  children,
+}: {
+  projectId: string;
+  /** The game development tools. */
+  children: ReactNode;
+}) {
+  const [game, setGame] = useState(false);
   const queryClient = useQueryClient();
   const [message, setMessage] = useState<string[]>([]);
 
@@ -65,6 +81,23 @@ export function ProjectTools({ projectId }: { projectId: string }) {
           <ExportIcon weight="bold" />
           Handoff
         </PrimaryButton>
+        <PrimaryButton
+          variant="secondary"
+          aria-expanded={game}
+          onClick={() => setGame((current) => !current)}
+        >
+          <GameControllerIcon weight="bold" />
+          Game development
+          <CaretDownIcon weight="bold" className={game ? 'rotate-180' : ''} />
+        </PrimaryButton>
+      </div>
+      {/* Hidden rather than removed, so half-typed words are kept. */}
+      <div
+        className={
+          game ? 'space-y-half border-l-4 border-l-brand pl-base' : 'hidden'
+        }
+      >
+        {children}
       </div>
       {message.length > 0 && (
         <ul className="break-all text-xs text-low">

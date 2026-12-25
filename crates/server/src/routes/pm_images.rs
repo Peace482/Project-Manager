@@ -1,5 +1,6 @@
-//! Reference pictures, and the Generate image button. Generating is the only
-//! thing that lets a send use Lovable, because Lovable costs credits.
+//! Making pictures with Lovable, from the Generate image form or from a
+//! message the owner ticked. Nothing else lets a send use Lovable, because it
+//! costs credits.
 
 use std::{
     fs,
@@ -8,10 +9,8 @@ use std::{
 
 use axum::{
     Json,
-    body::Bytes,
-    extract::{Path as AxumPath, Query, State},
-    http::StatusCode,
-    response::{IntoResponse, Json as ResponseJson, Response},
+    extract::{Path as AxumPath, State},
+    response::Json as ResponseJson,
 };
 use chrono::Local;
 use deployment::Deployment;
@@ -21,8 +20,8 @@ use utils::response::ApiResponse;
 use uuid::Uuid;
 
 use super::{
-    pm::{ensure_gitignore, project_with_folder, save_entry, scaffold_project},
-    pm_options::{file_inside, media_response, media_type, plain_name},
+    pm::{project_with_folder, save_entry, scaffold_project},
+    pm_options::{file_inside, media_type},
     pm_reply::{self, Art},
 };
 use crate::{DeploymentImpl, error::ApiError};
@@ -46,175 +45,22 @@ fn app_home() -> Result<PathBuf, ApiError> {
         .ok_or_else(|| bad("Could not find your home folder."))
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
-struct Settings {
-    #[serde(default)]
-    use_refs: bool,
-}
-
-fn settings_path(home: &Path, project: Uuid) -> PathBuf {
-    home.join("images").join(format!("{project}.json"))
-}
-
-/// Off unless the owner switched it on.
-fn use_refs(home: &Path, project: Uuid) -> bool {
-    fs::read_to_string(settings_path(home, project))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Settings>(&text).ok())
-        .unwrap_or_default()
-        .use_refs
-}
-
-fn set_use_refs(home: &Path, project: Uuid, on: bool) -> std::io::Result<()> {
-    let path = settings_path(home, project);
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir)?;
-    }
-    let text = serde_json::to_string(&Settings { use_refs: on })?;
-    fs::write(path, text)
-}
-
-fn refs_dir(folder: &Path) -> PathBuf {
-    folder.join("pm").join("refs")
-}
-
-fn is_picture(name: &str) -> bool {
-    media_type(name).is_some_and(|kind| kind.starts_with("image/"))
-}
-
-/// The pictures in one folder, by name.
-fn pictures(dir: &Path) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|entry| entry.path().is_file())
-        .map(|entry| entry.file_name().to_string_lossy().to_string())
-        .filter(|name| plain_name(name) && is_picture(name))
-        .collect();
-    names.sort();
-    names
-}
-
-/// A safe, unused name for a new reference picture.
-fn new_ref_name(dir: &Path, name: &str) -> Option<String> {
-    let (stem, ending) = name.rsplit_once('.')?;
-    let ending = match ending.to_ascii_lowercase().as_str() {
-        "jpeg" => "jpg".to_string(),
-        other => other.to_string(),
-    };
-    let stem: String = stem
-        .chars()
-        .map(|c| match c {
-            c if c.is_ascii_alphanumeric() || c == '-' || c == '_' => c,
-            _ => '-',
-        })
-        .take(40)
-        .collect();
-    let stem = if stem.is_empty() { "picture" } else { &stem };
-    let mut file = format!("{stem}.{ending}");
-    let mut n = 2;
-    while dir.join(&file).exists() {
-        file = format!("{stem}-{n}.{ending}");
-        n += 1;
-    }
-    is_picture(&file).then_some(file)
-}
-
-#[derive(Debug, Serialize, TS)]
-pub struct RefsView {
-    pub enabled: bool,
-    pub files: Vec<String>,
-}
+/// Where a picture attached to a request must be.
+const ATTACHED: &str = "pm/inbox/files/";
+/// Most pictures in one of the two boxes.
+const MAX_PICTURES: usize = 10;
 
 async fn folder_of(deployment: &DeploymentImpl, project: Uuid) -> Result<PathBuf, ApiError> {
     let project = project_with_folder(deployment, project).await?;
     Ok(PathBuf::from(project.folder_path))
 }
 
-fn view(home: &Path, project: Uuid, folder: &Path) -> RefsView {
-    RefsView {
-        enabled: use_refs(home, project),
-        files: pictures(&refs_dir(folder)),
-    }
-}
-
-pub async fn refs_handler(
-    State(deployment): State<DeploymentImpl>,
-    AxumPath(project_id): AxumPath<Uuid>,
-) -> Result<ResponseJson<ApiResponse<RefsView>>, ApiError> {
-    let folder = folder_of(&deployment, project_id).await?;
-    let found = view(&app_home()?, project_id, &folder);
-    Ok(ResponseJson(ApiResponse::success(found)))
-}
-
-#[derive(Debug, Deserialize, TS)]
-pub struct UseRefs {
-    pub enabled: bool,
-}
-
-pub async fn set_refs_handler(
-    State(deployment): State<DeploymentImpl>,
-    AxumPath(project_id): AxumPath<Uuid>,
-    Json(payload): Json<UseRefs>,
-) -> Result<ResponseJson<ApiResponse<RefsView>>, ApiError> {
-    let folder = folder_of(&deployment, project_id).await?;
-    let home = app_home()?;
-    let failed = |e: std::io::Error| bad(format!("Could not save the setting: {e}"));
-    set_use_refs(&home, project_id, payload.enabled).map_err(failed)?;
-    if payload.enabled {
-        fs::create_dir_all(refs_dir(&folder)).map_err(failed)?;
-        ensure_gitignore(&folder.join("pm")).map_err(failed)?;
-    }
-    Ok(ResponseJson(ApiResponse::success(view(
-        &home, project_id, &folder,
-    ))))
-}
-
-#[derive(Debug, Deserialize)]
-pub struct RefName {
-    name: String,
-}
-
-pub async fn add_ref_handler(
-    State(deployment): State<DeploymentImpl>,
-    AxumPath(project_id): AxumPath<Uuid>,
-    Query(query): Query<RefName>,
-    body: Bytes,
-) -> Result<ResponseJson<ApiResponse<()>>, ApiError> {
-    let folder = folder_of(&deployment, project_id).await?;
-    let dir = refs_dir(&folder);
-    let failed = |e: std::io::Error| bad(format!("Could not save the picture: {e}"));
-    fs::create_dir_all(&dir).map_err(failed)?;
-    ensure_gitignore(&folder.join("pm")).map_err(failed)?;
-    let name = new_ref_name(&dir, &query.name)
-        .ok_or_else(|| bad("Only pictures can be added: png, jpg, webp, gif or svg."))?;
-    fs::write(dir.join(name), &body).map_err(failed)?;
-    Ok(ResponseJson(ApiResponse::success(())))
-}
-
-pub async fn ref_file_handler(
-    State(deployment): State<DeploymentImpl>,
-    AxumPath((project_id, name)): AxumPath<(Uuid, String)>,
-) -> Result<Response, ApiError> {
-    let folder = folder_of(&deployment, project_id).await?;
-    Ok(match file_inside(&refs_dir(&folder), &name) {
-        Some(file) if is_picture(&name) => media_response(&file),
-        _ => StatusCode::NOT_FOUND.into_response(),
+/// True for a picture that was really added to this project's messages.
+fn is_attached_picture(folder: &Path, path: &str) -> bool {
+    path.strip_prefix(ATTACHED).is_some_and(|name| {
+        media_type(name).is_some_and(|kind| kind.starts_with("image/"))
+            && file_inside(&folder.join("pm").join("inbox").join("files"), name).is_some()
     })
-}
-
-/// Takes a reference picture away: only the app's copy in pm/refs.
-pub async fn remove_ref_handler(
-    State(deployment): State<DeploymentImpl>,
-    AxumPath((project_id, name)): AxumPath<(Uuid, String)>,
-) -> Result<ResponseJson<ApiResponse<()>>, ApiError> {
-    let folder = folder_of(&deployment, project_id).await?;
-    let file = file_inside(&refs_dir(&folder), &name)
-        .filter(|_| is_picture(&name))
-        .ok_or_else(|| bad("That picture has gone."))?;
-    fs::remove_file(file).map_err(|e| bad(format!("Could not remove the picture: {e}")))?;
-    Ok(ResponseJson(ApiResponse::success(())))
 }
 
 /// The text under each heading of the spec whose title holds one of the words.
@@ -292,11 +138,30 @@ fn set_folder(today: &str, description: &str) -> String {
     format!("{today}-{}", if slug.is_empty() { "picture" } else { slug })
 }
 
+/// Which Lovable project to use and how to ask it, for any send that may.
+fn lovable_rules(folder: &str, project_file: &str) -> String {
+    format!(
+        "Lovable spends the owner's credits, so ask it to make the pictures once, and never repeat a request that may already have gone through (check with get_message instead). If there are no Lovable tools, or they need signing in, say so and stop.\n\nWhich Lovable project: one dedicated project for art assets, shared by all of the owner's projects. Its id is in {project_file}. If that file is there, send the request to that project with send_message. If it is not, this is the first time: call create_project once, with project_name Art assets, the whole drawing request as initial_message, the reference files and wait true, in the owner's own workspace. That call is the request, so do not send it again with send_message. Write only the new project's id into that file. Do not publish or deploy anything.\n\nTo give Lovable a reference picture, call get_file_upload_url, upload the file to that link with an HTTP PUT, and pass its file_id in the files of the request.\n\nIn the request, ask for 3 to 5 clearly different pictures unless the owner asked for another number, generated as PNG image files (not SVG and not code, which have no download link) and kept in the project's files. Download them into {folder}/ using list_project_documents, then get_project_document, which gives a short-lived link. Take only the pictures made for this request. Write {folder}/OPTIONS.md: a heading line starting with # and the question, then one numbered line for each picture with its file name and one plain sentence. If a picture cannot be brought onto this PC, say so and give the link to the Lovable project; do not spend more to get round it.\n\nThen say what was created and roughly what it cost, and stop and wait for the pick."
+    )
+}
+
+/// What is added to a message from the inbox that may use Lovable.
+fn inbox_note(folder: &str, project_file: &str) -> String {
+    format!(
+        "\n\nNote from the app: the owner left Lovable switched on for this message, so this send may use the Lovable tools. Use them only for pictures the message asks to have made now; if it is only talking about pictures or about this feature, do not use them. The message says what each attached picture is for. Follow its words over the pictures: copy a picture closely only if asked, and make every change it asks for, such as another colour. Include the goal and any style notes from pm/SPEC.md.\n\n{}",
+        lovable_rules(folder, project_file)
+    )
+}
+
+/// The two boxes of pictures and the words from the Generate image form.
 struct Brief<'a> {
     description: &'a str,
     folder: &'a str,
     spec: &'a str,
-    refs: &'a [String],
+    /// Pictures of what the owner already has, so the new one fits.
+    have: &'a [String],
+    /// Pictures of what the owner wants, to be inspired by.
+    want: &'a [String],
     studio: bool,
     /// Where the id of the Lovable art project is kept.
     project_file: &'a str,
@@ -307,11 +172,17 @@ fn brief(parts: &Brief) -> String {
         description,
         folder,
         spec,
-        refs,
+        have,
+        want,
         studio,
         project_file,
     } = parts;
     let one_line = description.split_whitespace().collect::<Vec<_>>().join(" ");
+    let title = if one_line.is_empty() {
+        "from the attached pictures"
+    } else {
+        &one_line
+    };
     let goal = spec_part(spec, &["goal"]);
     let style = spec_part(spec, &["style", "look", "art", "visual"]);
     let or_none = |text: String| {
@@ -322,34 +193,50 @@ fn brief(parts: &Brief) -> String {
         }
     };
     let mut text = format!(
-        "Generate image: {one_line}\n\nThe owner pressed Generate image, so for this send only you may use the Lovable tools. They spend the owner's credits, so ask Lovable to make the pictures once, and never repeat a request that may already have gone through (check with get_message instead). If there are no Lovable tools, or they need signing in, say so and stop.\n\nWhat to draw:\n{}\n\nThe project's goal:\n{}\nStyle notes:\n{}\n",
-        description.trim(),
+        "Generate image: {title}\n\nThe owner pressed Generate image, so for this send only you may use the Lovable tools.\n\nThe owner's words (these come first):\n{}\n\nThe project's goal:\n{}\nStyle notes:\n{}\n",
+        if one_line.is_empty() {
+            "(nothing written: go by the pictures)"
+        } else {
+            description.trim()
+        },
         or_none(goal),
         or_none(style),
     );
-    if !refs.is_empty() {
-        text.push_str(
-            "Reference pictures, as style to follow. For each one, call get_file_upload_url, upload the file to that link with an HTTP PUT, and pass its file_id in the files of the request:\n",
-        );
-        for name in *refs {
-            text.push_str(&format!("- pm/refs/{name}\n"));
+    let mut list = |title: &str, pictures: &[String]| {
+        if !pictures.is_empty() {
+            text.push_str(title);
+            text.push('\n');
+            for path in pictures {
+                text.push_str(&format!("- {path}\n"));
+            }
+            text.push('\n');
         }
-        text.push('\n');
-    }
-    if *studio {
+    };
+    list(
+        "Already made by the owner. The new picture must fit in with these (same style, scale and colours), not copy them:",
+        have,
+    );
+    list(
+        "What the owner wants it to look like, for inspiration:",
+        want,
+    );
+    text.push_str(
+        "How to weigh them: the words win over the pictures. If they say to make it exactly like a picture, do that. If they say like it but with a change, such as red turned blue, keep everything else and make that change. If nothing is said, make something close in looks to the inspiration pictures that fits what is already made.\n\n",
+    );
+    if have.is_empty() && *studio {
         text.push_str(
-            "Before asking Lovable, save fresh pictures of the existing units, buildings and map from Roblox Studio into pm/refs/auto/ and attach them too. Only look; change nothing in Studio. If screen_capture gives no file, a Windows screenshot of the Studio window alone will do. If neither works, or Studio is closed, say so and go on without them.\n\n",
+            "No pictures of existing work were given. Look in Roblox Studio for things already built; if there are some, save pictures of them into pm/refs/auto/ and attach them so the new one fits. Only look; change nothing. A Windows screenshot of the Studio window alone will do if screen_capture gives no file. If there is nothing made yet, or Studio is closed, go on without.\n\n",
         );
     }
-    text.push_str(&format!(
-        "Which Lovable project: one dedicated project for art assets, shared by all of the owner's projects. Its id is in {project_file}. If that file is there, send the request to that project with send_message. If it is not, this is the first time: call create_project once, with project_name Art assets, the whole drawing request as initial_message, the reference files and wait true, in the owner's own workspace. That call is the request, so do not send it again with send_message. Write only the new project's id into that file. Do not publish or deploy anything.\n\nIn the request, ask Lovable for 3 to 5 clearly different pictures, generated as PNG image files (not SVG and not code, which have no download link) and kept in the project's files. Download them into {folder}/ using list_project_documents, then get_project_document, which gives a short-lived link. Take only the pictures made for this request. Write {folder}/OPTIONS.md: a heading line starting with # and the question, then one numbered line for each picture with its file name and one plain sentence. If a picture cannot be brought onto this PC, say so and give the link to the Lovable project; do not spend more to get round it.\n\nThen say what was created and roughly what it cost, and stop and wait for my pick."
-    ));
+    text.push_str(&lovable_rules(folder, project_file));
+    for path in have.iter().chain(want.iter()) {
+        text.push_str(&format!("\nAttached file: {path}"));
+    }
     text
 }
 
 #[derive(Debug, Serialize, TS)]
 pub struct GeneratePlan {
-    pub ref_pictures: usize,
     pub studio: bool,
     /// True when the Lovable art project does not exist yet.
     pub new_project: bool,
@@ -372,13 +259,8 @@ fn project_file(home: &Path) -> PathBuf {
     })
 }
 
-fn plan(home: &Path, project: Uuid, folder: &Path) -> GeneratePlan {
+fn plan(home: &Path, folder: &Path) -> GeneratePlan {
     GeneratePlan {
-        ref_pictures: if use_refs(home, project) {
-            pictures(&refs_dir(folder)).len()
-        } else {
-            0
-        },
         studio: has_studio(pm_reply::home_dir().as_deref(), folder),
         new_project: !project_file(home).is_file(),
         stand_in: stand_in(home).is_some(),
@@ -391,13 +273,32 @@ pub async fn plan_handler(
     AxumPath(project_id): AxumPath<Uuid>,
 ) -> Result<ResponseJson<ApiResponse<GeneratePlan>>, ApiError> {
     let folder = folder_of(&deployment, project_id).await?;
-    let found = plan(&app_home()?, project_id, &folder);
-    Ok(ResponseJson(ApiResponse::success(found)))
+    Ok(ResponseJson(ApiResponse::success(plan(
+        &app_home()?,
+        &folder,
+    ))))
+}
+
+/// What a message from the inbox may use when its Lovable box is ticked: the
+/// tools, and the note that goes with them.
+pub fn for_inbox(today: &str, message: &str) -> Result<(Art, String), ApiError> {
+    let home = app_home()?;
+    let set = format!("pm/options/{}", set_folder(today, message));
+    let note = inbox_note(&set, &project_file(&home).to_string_lossy());
+    Ok((art_for(&home), note))
+}
+
+fn art_for(home: &Path) -> Art {
+    stand_in(home).map_or(Art::Lovable, Art::StandIn)
 }
 
 #[derive(Debug, Deserialize, TS)]
 pub struct GenerateImage {
     pub description: String,
+    /// Attached pictures of what the owner already has.
+    pub have: Vec<String>,
+    /// Attached pictures of what the owner wants.
+    pub want: Vec<String>,
 }
 
 /// The Generate button.
@@ -407,8 +308,8 @@ pub async fn generate_handler(
     Json(payload): Json<GenerateImage>,
 ) -> Result<ResponseJson<ApiResponse<()>>, ApiError> {
     let description = payload.description.trim();
-    if description.is_empty() {
-        return Err(bad("Describe what you want first."));
+    if description.is_empty() && payload.have.is_empty() && payload.want.is_empty() {
+        return Err(bad("Write what you want, or add a picture."));
     }
     if description.chars().count() > MAX_DESCRIPTION {
         return Err(bad("That description is too long."));
@@ -424,27 +325,25 @@ pub async fn generate_handler(
     let failed = |e: std::io::Error| bad(format!("Could not prepare the request: {e}"));
     scaffold_project(&folder, &project.name, &today).map_err(failed)?;
 
+    for list in [&payload.have, &payload.want] {
+        if list.len() > MAX_PICTURES || !list.iter().all(|p| is_attached_picture(&folder, p)) {
+            return Err(bad(
+                "Only pictures can go in those boxes, up to 10 in each.",
+            ));
+        }
+    }
     let home = app_home()?;
-    let found = plan(&home, project_id, &folder);
-    let refs = if use_refs(&home, project_id) {
-        pictures(&refs_dir(&folder))
-    } else {
-        Vec::new()
-    };
     let spec = fs::read_to_string(folder.join("pm").join("SPEC.md")).unwrap_or_default();
     let body = brief(&Brief {
         description,
         folder: &format!("pm/options/{}", set_folder(&today, description)),
         spec: &spec,
-        refs: &refs,
-        // Screenshots are references too, so they follow the same setting.
-        studio: found.studio && use_refs(&home, project_id),
+        have: &payload.have,
+        want: &payload.want,
+        studio: plan(&home, &folder).studio,
         project_file: &project_file(&home).to_string_lossy(),
     });
-    let art = match stand_in(&home) {
-        Some(file) => Art::StandIn(file),
-        None => Art::Lovable,
-    };
+    let art = art_for(&home);
     let entry = save_entry(&folder, &body, now).map_err(failed)?;
     pm_reply::start(
         &deployment.db().pool,
@@ -465,39 +364,35 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reference_pictures_are_off_until_switched_on() {
-        let home = tempfile::tempdir().unwrap();
-        let project = Uuid::new_v4();
-        assert!(!use_refs(home.path(), project));
-        set_use_refs(home.path(), project, true).unwrap();
-        assert!(use_refs(home.path(), project));
-    }
-
-    #[test]
-    fn only_pictures_get_in_and_names_never_clash() {
+    fn only_attached_pictures_count() {
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(
-            new_ref_name(dir.path(), "My Hero.JPEG").unwrap(),
-            "My-Hero.jpg"
-        );
-        fs::write(dir.path().join("a.png"), "x").unwrap();
-        assert_eq!(new_ref_name(dir.path(), "a.png").unwrap(), "a-2.png");
-        assert_eq!(new_ref_name(dir.path(), "../b.png").unwrap(), "---b.png");
-        assert!(new_ref_name(dir.path(), "song.mp3").is_none());
-        assert!(new_ref_name(dir.path(), "run.exe").is_none());
-        fs::write(dir.path().join("note.txt"), "x").unwrap();
-        assert_eq!(pictures(dir.path()), ["a.png"]);
+        let files = dir.path().join("pm/inbox/files");
+        fs::create_dir_all(&files).unwrap();
+        fs::write(files.join("a.png"), "x").unwrap();
+        fs::write(files.join("b.mp3"), "x").unwrap();
+        fs::write(dir.path().join("pm/c.png"), "x").unwrap();
+        assert!(is_attached_picture(dir.path(), "pm/inbox/files/a.png"));
+        for bad in [
+            "pm/inbox/files/b.mp3",
+            "pm/inbox/files/../../c.png",
+            "pm/c.png",
+            "pm/inbox/files/gone.png",
+        ] {
+            assert!(!is_attached_picture(dir.path(), bad), "{bad}");
+        }
     }
 
     #[test]
     fn the_brief_holds_the_goal_style_and_pictures() {
         let spec = "# X\n## Goal\nA castle game.\n## Art style\nChunky and bright.\n### Colours\nTeal.\n## Other\nNo.\n";
-        let refs = vec!["knight.png".to_string()];
+        let have = vec!["pm/inbox/files/wall.png".to_string()];
+        let want = vec!["pm/inbox/files/knight.png".to_string()];
         let text = brief(&Brief {
             description: "a stone\ntower",
             folder: "pm/options/2026-01-31-a-stone-tower",
             spec,
-            refs: &refs,
+            have: &have,
+            want: &want,
             studio: true,
             project_file: "art.txt",
         });
@@ -506,8 +401,9 @@ mod tests {
             "A castle game.",
             "Chunky and bright.",
             "Teal.",
-            "pm/refs/knight.png",
-            "pm/refs/auto/",
+            "Attached file: pm/inbox/files/knight.png",
+            "must fit in",
+            "words win",
             "Art assets",
             "3 to 5",
             "initial_message",

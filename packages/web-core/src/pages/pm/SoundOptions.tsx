@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PrimaryButton } from '@vibe/ui/components/PrimaryButton';
-import { soundMessage } from './sound-options';
+import { searchWords, soundMessage } from './sound-options';
 
 /** Asks Claude for five sounds from Roblox Studio to choose between. */
 export function SoundOptions({
@@ -37,7 +37,7 @@ export function SoundOptions({
         <div className="space-y-half rounded-sm border p-base">
           <input
             aria-label="What is the sound for?"
-            placeholder="What is the sound for? e.g. sword hit on armor"
+            placeholder="What is the sound for? e.g. building being created"
             value={purpose}
             onChange={(e) => setPurpose(e.target.value)}
             onKeyDown={(e) => {
@@ -45,10 +45,19 @@ export function SoundOptions({
             }}
             className="w-full rounded-sm border bg-secondary px-base py-half text-sm text-high"
           />
-          <p className="text-xs text-low">
-            Sends a message asking Claude to find 5 free sound effects with
-            Roblox Studio, which needs to be open.
-          </p>
+          {purpose.trim() && (
+            <p className="text-sm text-high">
+              Will search for: <strong>{searchWords(purpose)}</strong>
+            </p>
+          )}
+          <ol className="list-decimal pl-[1.5em] text-xs text-low">
+            <li>
+              Claude searches Roblox Studio (keep it open) for your words.
+            </li>
+            <li>It puts 5 free sounds in a SoundOptions folder.</li>
+            <li>They appear here under “Choose one”, to play and pick.</li>
+            <li>Your pick goes into the game; the other four are deleted.</li>
+          </ol>
           <PrimaryButton
             variant="default"
             disabled={disabled || !purpose.trim()}

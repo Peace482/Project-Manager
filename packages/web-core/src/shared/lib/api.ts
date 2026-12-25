@@ -25,8 +25,6 @@ import {
   PmProject,
   OptionSet,
   PickOption,
-  RefsView,
-  UseRefs,
   GeneratePlan,
   GenerateImage,
   DirectoryEntry,
@@ -1066,40 +1064,6 @@ export const pmApi = {
     return handleApiResponse<{ path: string }>(response);
   },
 
-  refs: async (projectId: string): Promise<RefsView> => {
-    const response = await makeRequest(`/api/pm/projects/${projectId}/refs`);
-    return handleApiResponse<RefsView>(response);
-  },
-
-  useRefs: async (projectId: string, data: UseRefs): Promise<RefsView> => {
-    const response = await makeRequest(`/api/pm/projects/${projectId}/refs`, {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    });
-    return handleApiResponse<RefsView>(response);
-  },
-
-  addRef: async (projectId: string, file: File): Promise<void> => {
-    const query = `?name=${encodeURIComponent(file.name)}`;
-    const response = await makeRequest(
-      `/api/pm/projects/${projectId}/refs/files${query}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: file,
-      }
-    );
-    return handleApiResponse<void>(response);
-  },
-
-  removeRef: async (projectId: string, name: string): Promise<void> => {
-    const response = await makeRequest(
-      `/api/pm/projects/${projectId}/refs/files/${encodeURIComponent(name)}`,
-      { method: 'DELETE' }
-    );
-    return handleApiResponse<void>(response);
-  },
-
   generatePlan: async (projectId: string): Promise<GeneratePlan> => {
     const response = await makeRequest(
       `/api/pm/projects/${projectId}/generate`
@@ -1172,9 +1136,10 @@ export const pmApi = {
     projectId: string,
     filename: string,
     plan: boolean,
-    minutes: number
+    minutes: number,
+    art = false
   ): Promise<ReplyStatus> => {
-    const query = `?plan=${plan}&minutes=${minutes}`;
+    const query = `?plan=${plan}&minutes=${minutes}&art=${art}`;
     const response = await makeRequest(
       `/api/pm/projects/${projectId}/inbox/${encodeURIComponent(filename)}/send${query}`,
       { method: 'POST' }

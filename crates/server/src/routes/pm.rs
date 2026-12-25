@@ -220,6 +220,9 @@ pub struct SendOptions {
     pub plan: bool,
     /// How long the send may run.
     pub minutes: Option<u32>,
+    /// The owner ticked "Let this message use Lovable" before pressing Send.
+    #[serde(default)]
+    pub art: bool,
 }
 
 /// Sends one saved message to Claude Code in the project's folder. Returns at
@@ -248,15 +251,21 @@ pub async fn send_to_claude(
     let today = Local::now().format("%Y-%m-%d").to_string();
     scaffold_project(&folder, &project.name, &today)
         .map_err(|e| ApiError::BadRequest(format!("Could not create the project files: {e}")))?;
+    // Plan mode never spends, whatever the page asked.
+    let (art, note) = if options.art && !options.plan {
+        pm_images::for_inbox(&today, &body)?
+    } else {
+        (pm_reply::Art::Off, String::new())
+    };
     pm_reply::start(
         &deployment.db().pool,
         project_id,
         &folder,
         &filename,
-        &body,
+        &(body + &note),
         options.plan,
         options.minutes.unwrap_or(pm_reply::DEFAULT_MINUTES),
-        pm_reply::Art::Off,
+        art,
     )
     .await?;
     let status = pm_reply::statuses(&folder)
@@ -645,19 +654,6 @@ pub fn router() -> Router<DeploymentImpl> {
             post(pm_attach::attach).layer(DefaultBodyLimit::max(pm_attach::MAX_FILE_BYTES)),
         )
         .route("/projects/{project_id}/files/{name}", get(pm_attach::file))
-        .route(
-            "/projects/{project_id}/refs",
-            get(pm_images::refs_handler).put(pm_images::set_refs_handler),
-        )
-        .route(
-            "/projects/{project_id}/refs/files",
-            post(pm_images::add_ref_handler)
-                .layer(DefaultBodyLimit::max(pm_attach::MAX_FILE_BYTES)),
-        )
-        .route(
-            "/projects/{project_id}/refs/files/{name}",
-            get(pm_images::ref_file_handler).delete(pm_images::remove_ref_handler),
-        )
         .route(
             "/projects/{project_id}/generate",
             get(pm_images::plan_handler).post(pm_images::generate_handler),

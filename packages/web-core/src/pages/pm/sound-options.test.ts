@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { optionsFolder, soundMessage } from './sound-options';
+import { optionsFolder, searchWords, soundMessage } from './sound-options';
 
 const DAY = new Date(2026, 0, 5);
 
@@ -9,6 +9,16 @@ describe('sound options', () => {
       '2026-01-05-sword-hit-on-armor'
     );
     expect(optionsFolder('../..', DAY)).toBe('2026-01-05-sound');
+  });
+
+  it('searches for the words typed, without "sound for"', () => {
+    expect(searchWords('sound for building being created')).toBe(
+      'building being created'
+    );
+    expect(searchWords(' sword hit on armor ')).toBe('sword hit on armor');
+    expect(soundMessage('Sounds for rain', DAY)).toContain(
+      'word for word: "rain"'
+    );
   });
 
   it('asks for sound effects, five choices and a stop', () => {
