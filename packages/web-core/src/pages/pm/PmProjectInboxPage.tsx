@@ -26,6 +26,7 @@ import { recentSends } from './recent-sends';
 import { useFinishSound } from './finish-sound';
 import { FinishSoundPicker } from './FinishSoundPicker';
 import { AttachButton } from './AttachButton';
+import { SoundFileButton } from './SoundFileButton';
 import { AttachedFiles } from './AttachedFiles';
 import { splitAttached, withAttached } from './attached';
 import { AnswerText } from './AnswerText';
@@ -353,6 +354,13 @@ export function PmProjectInboxPage() {
           <AttachButton
             busy={attachMutation.isPending}
             onFiles={(files) => attachMutation.mutate(files)}
+          />
+          {/* Keyed, so a file's words never land in another project's box. */}
+          <SoundFileButton
+            key={`sound-${projectId}`}
+            onText={(spoken) =>
+              setText((current) => appendSpoken(current, spoken))
+            }
           />
           {sendError && (
             <p role="alert" className={`text-sm ${ERROR_TEXT}`}>

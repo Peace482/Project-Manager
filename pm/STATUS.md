@@ -43,7 +43,7 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 ### Choices, sounds and pictures (added 2026-12-25)
 - [x] A. Choices with a picture, a sound or a 3D screenshot each; picking one moves the others aside (2026-12-25)
 - [x] B. A Sound options button that looks for sounds with Roblox Studio (2026-12-25; the message itself not yet tried in a real send)
-- [ ] C. Add a sound file and get its words in the message box
+- [x] C. Add a sound file and get its words in the message box (2026-12-25; tested with a real m4a)
 - [ ] D. Reference photos, and a Generate image button that uses Lovable
 - [ ] E. Write it all up
 
@@ -54,6 +54,8 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - Lovable is blocked for every ordinary send, because it spends credits.
 - Roblox sounds can be copied to the PC with Roblox's own download call (tried once through Studio, then deleted). The copy is only for listening before the pick.
 - The sound button was not used to insert anything into the game during the build.
+- Sound files are unpacked by the browser, so ffmpeg is not needed (it is not installed on this PC). Long files go to Whisper in pieces of up to 10 minutes, cut at a pause.
+- The new button is "Sound file to words"; "Add files" still attaches a sound file as it is.
 - An empty DECISIONS.md is now made only for a brand new project, not beside a spec that already holds the decisions.
 
 ### More credits, so work never stops (plan: [PLAN-more-credits.md](PLAN-more-credits.md))
@@ -69,7 +71,7 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - [ ] Fix: a second send that changes the app's own code can end as failed, because the app restarts while finishing it
 - [x] Add any kind of file; pictures and sound show in the message (2026-12-24)
 - [x] Every project gets a checklist, filled from what I say (2026-12-24)
-- [ ] Sound files: write down the words so Claude can use them
+- [x] Sound files: write down the words so Claude can use them (2026-12-25)
 - [ ] Clear out added files that are never used
 - [ ] Image and sound generation, offered as choices in answers
 
