@@ -16,6 +16,7 @@ import { ProjectStatusPanel } from './ProjectStatusPanel';
 import { RulesBox } from './RulesBox';
 import { ProjectTools } from './ProjectTools';
 import { OptionSets } from './OptionSets';
+import { SoundOptions } from './SoundOptions';
 import { splitReply } from './split-reply';
 import { appendSpoken } from './voice-audio';
 import { VoiceButton } from './VoiceButton';
@@ -288,6 +289,16 @@ export function PmProjectInboxPage() {
         {/* Keyed, so a half-typed rule never moves to another project. */}
         {projectId && <RulesBox key={projectId} projectId={projectId} />}
         {projectId && <ProjectTools key={projectId} projectId={projectId} />}
+
+        {projectId && (
+          <SoundOptions
+            key={projectId}
+            disabled={sendBlocked}
+            onSend={(message) =>
+              sendMutation.mutateAsync({ text: message, plan: false, minutes })
+            }
+          />
+        )}
 
         {projectId && (
           <OptionSets

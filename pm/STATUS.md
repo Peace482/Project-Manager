@@ -42,7 +42,7 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 
 ### Choices, sounds and pictures (added 2026-12-25)
 - [x] A. Choices with a picture, a sound or a 3D screenshot each; picking one moves the others aside (2026-12-25)
-- [ ] B. A Sound options button that looks for sounds with Roblox Studio
+- [x] B. A Sound options button that looks for sounds with Roblox Studio (2026-12-25; the message itself not yet tried in a real send)
 - [ ] C. Add a sound file and get its words in the message box
 - [ ] D. Reference photos, and a Generate image button that uses Lovable
 - [ ] E. Write it all up
@@ -52,6 +52,8 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - pm/options/ is left out of Git, like pm/refs/, so picture and sound files do not pile up in the history.
 - A set that has been answered gets a PICKED.txt and is no longer shown. Moved files go to pm/options/_discarded/.
 - Lovable is blocked for every ordinary send, because it spends credits.
+- Roblox sounds can be copied to the PC with Roblox's own download call (tried once through Studio, then deleted). The copy is only for listening before the pick.
+- The sound button was not used to insert anything into the game during the build.
 - An empty DECISIONS.md is now made only for a brand new project, not beside a spec that already holds the decisions.
 
 ### More credits, so work never stops (plan: [PLAN-more-credits.md](PLAN-more-credits.md))
