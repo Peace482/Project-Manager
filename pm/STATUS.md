@@ -6,7 +6,11 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - Claude does the work in the project's folder, in Build or Plan mode, for as long as you choose.
 - See a checklist and percent done for each project.
 - Ask about your GitLab projects from any send.
-- New work in a project with a GitHub copy is saved and uploaded right away (Build sends; not yet tried).
+- New work in a project with a GitHub copy is saved and uploaded right away (Build sends).
+- Pick between pictures, sounds or 3D screenshots on the project page.
+- Press Sound options to have sounds looked up in Roblox Studio.
+- Turn a sound file (m4a, mp3, wav, ogg) into words in the message box.
+- Keep reference photos for a project, and press Generate image to have Lovable draw choices (not yet tried with the real Lovable).
 
 ## Now, in this order
 ### A. Make the project public
@@ -46,7 +50,7 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - [x] C. Add a sound file and get its words in the message box (2026-12-25; tested with a real m4a)
 - [x] D. Reference photos, and a Generate image button that uses Lovable (2026-12-25; tested with a fake Lovable only)
 - [ ] Press Generate for the first time with the real Lovable, and check the pictures arrive
-- [ ] E. Write it all up
+- [x] E. Write it all up (2026-12-25)
 
 ### Choices made on 2026-12-25 (without asking)
 - A 3D model is shown as a screenshot picture; there is no 3D viewer.
@@ -74,7 +78,7 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 
 ### C. Then
 - [x] After saving new work, also upload it to that project's GitHub (switched on 2026-12-24)
-- [ ] Check that the first automatic upload works
+- [x] Check that the first automatic upload works (2026-12-25)
 - [ ] Fix: a second send that changes the app's own code can end as failed, because the app restarts while finishing it
 - [x] Add any kind of file; pictures and sound show in the message (2026-12-24)
 - [x] Every project gets a checklist, filled from what I say (2026-12-24)

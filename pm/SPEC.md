@@ -60,6 +60,31 @@ Each project can have rules that limit what Claude does there.
 - **Tidy** moves older job files (LONG-RUN*, REPORT*, BUILD*, PLAN*, *-PROGRESS) into pm/archive/. It deletes nothing.
 - **Handoff** writes pm/HANDOFF.md (goal, checklist, latest decisions, recent work) to paste into another chat, and opens the folder. Nothing from pm/inbox goes in.
 
+### Choices, sounds and pictures (added 2026-12-25)
+
+**Choices to look at or listen to.** A set is a folder `pm/options/<date-name>/` holding the files (png, jpg, webp, gif, svg, wav, mp3, ogg, m4a) and `OPTIONS.md`, which lists them in order. The project page shows each set as A, B, C with a picture or a play button and one line. A 3D model is shown as a screenshot picture.
+- Picking sends "Build option N from pm/options/<folder>. Only that one, then stop." Only after it is sent are the other files moved to `pm/options/_discarded/<folder>/`. Nothing is deleted.
+- The app serves only those file types, and only from that project's own `pm/options/`.
+- New projects get the rule: for anything visual, audio or about game feel, make 3 to 5 options, stop and wait; commit after every approved change; free tools only; never download audio or video from YouTube or anywhere without the rights. Every send is also told the OPTIONS.md format.
+
+**Sound options.** A button asks what the sound is for and sends a message: find 5 free sound effects in the Roblox Creator Store, put them in `SoundService/SoundOptions` as Option1 to Option5, copy each file into a choices folder if Roblox allows, list asset ID, length, creator and a line for each, and wait. The pick puts that sound in the game and deletes the rest in Studio.
+- Files can be copied to the PC: Roblox's own download call, made through the Studio connection, gave a playable file for a free store sound (tried once, 2026-12-25). The copy is only for listening before the pick.
+- It needs Studio open, and a send working in the project's folder (a send working in a copy has no Studio connection).
+
+**Sound file to words.** A button takes m4a, mp3, wav or ogg. The browser unpacks it and the same Whisper as the mic turns it into words in the message box, on this PC. Long files go in pieces of up to 10 minutes. No ffmpeg is needed.
+
+**Reference photos.** A per-project setting, off by default. When on, the project page takes pictures by drag and drop or a file chooser into `pm/refs/`, which Git ignores.
+
+**Generate image.** The first press only shows what will be used; the second starts a send with a brief: the description, the goal and style notes from this file, the reference photos when the setting is on, and then also fresh Studio screenshots in `pm/refs/auto/`. Lovable makes 3 to 5 PNG pictures in one shared "Art assets" project, created on the first press, and they become a set of choices.
+- **Spending:** Lovable is blocked for every other send. A Generate send cannot publish, share, delete or approve anything in Lovable.
+- **Free:** everything else here. It uses the Claude subscription like any send. Lovable uses the owner's Lovable credits.
+- **Where the app keeps its own notes:** `.project-manager/` in the home folder (the setting, and the art project's id).
+- **Testing:** a file `.project-manager/lovable-fake.json` (MCP server settings) makes Generate use a stand-in instead, and the page says so.
+
+**Not verified:** Generate with the real Lovable (never called during the build), including whether its pictures download and what they cost. The Sound options message has not been run as a real send. The screenshot step has not been tried.
+
+**Not enforced:** the block covers the Claude that runs a send. A send could still reach Lovable by starting another Claude from a command, or press Generate by calling the app's own address. Nothing does either by itself.
+
 ### The project brain
 - Adding a project creates `pm/SPEC.md`, `pm/STATUS.md`, `pm/AGENTS.md` and `CLAUDE.md`.
 - What the owner says in the inbox updates the spec and checklist. A complete reversal makes it ask once.
@@ -133,6 +158,10 @@ Each project can have rules that limit what Claude does there.
 - **2026-12-24:** Every commit of new work is also uploaded to that project's GitHub. This replaces saving without pushing.
 - **2026-12-24:** Automatic uploading is switched on for every project with a GitHub copy. The owner accepts that for Project Manager it is public at once.
 - **2026-12-24:** The owner must never be left without an AI to work with. Claude is used first, then the next best worker, then the third, keeping quality close to Claude's. Plan: [PLAN-more-credits.md](PLAN-more-credits.md).
+
+- **2026-12-25:** Choices can hold pictures, sounds and 3D screenshots, read from `pm/options/`.
+- **2026-12-25:** Free tools only. The one paid exception is Lovable, and only when the owner presses a Generate button; never automatically.
+- **2026-12-25:** Images are made through Lovable from inside this app (replaces "image work stays in Claude chats" from 2026-12-21).
 
 ## Not yet decided
 - Which worker comes second. It depends on the paid plans the owner has.
