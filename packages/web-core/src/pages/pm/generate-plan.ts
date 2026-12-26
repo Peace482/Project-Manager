@@ -15,7 +15,7 @@ export function planLines(plan: GeneratePlan): string[] {
           'With nothing under "already made", it first looks in Roblox Studio, if open, for things to match.',
         ]
       : []),
-    'The pictures appear here under "Choose one". Pick one and it gets built.',
+    'Claude’s answer in Saved entries shows the pictures. Pick one or write your own answer.',
     'Claude runs this as a send, which uses some of your Claude limit too.',
   ];
 }

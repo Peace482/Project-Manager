@@ -15,6 +15,13 @@ export function asksForPicture(message: string): boolean {
     .some((sentence) => REQUEST.test(sentence.trim().replace(LEAD, '')));
 }
 
+/** True when an answer about pictures seems to want new or changed ones. */
+export function asksForChange(message: string): boolean {
+  return /\b(?:make|do|generate|create|draw|try|change|more|another|instead|but|mix|combine)\b/i.test(
+    message
+  );
+}
+
 /** True when the box is worth showing at all. */
 export function mentionsPicture(message: string): boolean {
   return MENTIONS.test(message);

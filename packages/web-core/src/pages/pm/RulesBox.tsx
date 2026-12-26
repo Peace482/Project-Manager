@@ -4,6 +4,8 @@ import { ShieldCheckIcon } from '@phosphor-icons/react';
 import { PrimaryButton } from '@vibe/ui/components/PrimaryButton';
 import { pmApi } from '@/shared/lib/api';
 import { ERROR_TEXT } from './colors';
+import { appendSpoken } from './voice-audio';
+import { VoiceButton } from './VoiceButton';
 
 const SELECTED = 'outline outline-2 outline-offset-2 outline-brand';
 
@@ -70,6 +72,9 @@ export function RulesBox({ projectId }: { projectId: string }) {
             onChange={(e) => setDraft(e.target.value)}
             rows={3}
             className="w-full rounded-sm border bg-secondary px-base py-half text-sm text-high"
+          />
+          <VoiceButton
+            onText={(spoken) => setDraft(appendSpoken(text, spoken))}
           />
           <PrimaryButton
             variant="default"

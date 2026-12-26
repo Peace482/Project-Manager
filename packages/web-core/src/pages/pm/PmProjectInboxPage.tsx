@@ -16,7 +16,10 @@ import { formatUsage } from './format-usage';
 import { ProjectStatusPanel } from './ProjectStatusPanel';
 import { RulesBox } from './RulesBox';
 import { ProjectTools } from './ProjectTools';
-import { OptionSets } from './OptionSets';
+import type { OptionSet } from 'shared/types';
+import { MediaChoice } from './MediaChoice';
+import { optionsKey, setsByReply } from './option-pick';
+import { LovableTick } from './LovableTick';
 import { SoundOptions } from './SoundOptions';
 import { GenerateImage } from './GenerateImage';
 import { splitReply } from './split-reply';
@@ -58,8 +61,12 @@ function SavedAt({ value }: { value: string | null }) {
 /** An answer, with a button to switch between simple and technical. */
 function ReplyBody({
   body,
+  sets,
   ...answering
-}: { body: string } & Omit<ComponentProps<typeof NextChoices>, 'choices'>) {
+}: { body: string; sets: OptionSet[] } & Omit<
+  ComponentProps<typeof NextChoices>,
+  'choices'
+>) {
   const [technical, setTechnical] = useState(false);
   const versions = splitReply(body);
   const shown = versions
@@ -83,6 +90,10 @@ function ReplyBody({
       )}
       <AnswerText text={text} />
       {choices.length > 0 && <NextChoices choices={choices} {...answering} />}
+      {!technical &&
+        sets.map((set) => (
+          <MediaChoice key={set.folder} set={set} {...answering} />
+        ))}
     </div>
   );
 }
@@ -149,6 +160,15 @@ export function PmProjectInboxPage() {
     }
   }, [projectId, projectName, jobs]);
 
+  // Choices with pictures or sounds, shown under the answers that made them.
+  const { data: optionSets } = useQuery({
+    queryKey: optionsKey(projectId!),
+    queryFn: () => pmApi.listOptions(projectId!),
+    enabled: !!projectId,
+    refetchInterval: 10_000,
+  });
+  const choiceSets = setsByReply(entries ?? [], optionSets ?? []);
+
   // How full the conversation is, for the meter.
   const contextKey = ['pm-context', projectId];
   const { data: contextPercent } = useQuery({
@@ -162,6 +182,9 @@ export function PmProjectInboxPage() {
   useEffect(() => {
     if (previousRunning.current > 0 && runningCount === 0) {
       void queryClient.invalidateQueries({ queryKey: ['pm-inbox', projectId] });
+      void queryClient.invalidateQueries({
+        queryKey: ['pm-options', projectId],
+      });
       void queryClient.invalidateQueries({
         queryKey: ['pm-context', projectId],
       });
@@ -314,6 +337,7 @@ export function PmProjectInboxPage() {
         {projectId && (
           <ProjectTools key={projectId} projectId={projectId}>
             <SoundOptions
+              projectId={projectId}
               key={`sounds-${projectId}`}
               disabled={sendBlocked}
               onSend={(message) =>
@@ -335,23 +359,6 @@ export function PmProjectInboxPage() {
               }}
             />
           </ProjectTools>
-        )}
-
-        {projectId && (
-          <OptionSets
-            key={projectId}
-            projectId={projectId}
-            disabled={sendBlocked}
-            onSend={async (message) => {
-              // Shown in the box as it goes; text already there is left alone.
-              setText((current) => (current.trim() === '' ? message : current));
-              await sendMutation.mutateAsync({
-                text: message,
-                plan: false,
-                minutes,
-              });
-            }}
-          />
         )}
 
         <section className="space-y-3 rounded-sm border p-base">
@@ -429,18 +436,11 @@ export function PmProjectInboxPage() {
           <TimeLimit minutes={minutes} onChange={setMinutes} />
           {offerArt && (
             <div className="space-y-half">
-              <label className="flex items-center gap-half text-sm text-high">
-                <input
-                  type="checkbox"
-                  checked={art}
-                  onChange={(e) => setArtChoice(e.target.checked)}
-                />
-                Let this message make pictures with Lovable (spends credits)
-              </label>
+              <LovableTick checked={art} onChange={setArtChoice} />
               {art && (
                 <p className="text-xs text-low">
                   Say what each pasted picture is for. You get pictures to pick
-                  from under “Choose one”.
+                  from under the answer.
                 </p>
               )}
               {artWaits && (
@@ -591,14 +591,17 @@ export function PmProjectInboxPage() {
                           <SavedAt value={reply.saved} />
                           <ReplyBody
                             body={reply.body}
+                            sets={choiceSets.get(reply.filename) ?? []}
+                            projectId={projectId!}
                             replyFilename={reply.filename}
                             entryBodies={entries.map((saved) => saved.body)}
                             disabled={sendBlocked}
-                            onSend={(message) =>
+                            onSend={(message, art) =>
                               sendMutation.mutateAsync({
                                 text: message,
                                 plan: planMode,
                                 minutes,
+                                art: art && !planMode,
                               })
                             }
                           />

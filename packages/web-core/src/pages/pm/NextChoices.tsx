@@ -13,8 +13,10 @@ import {
   optionLetter,
   type Choice,
 } from './next-choices';
-import { appendSpoken } from './voice-audio';
-import { VoiceButton } from './VoiceButton';
+import { asksForPicture, mentionsPicture } from './asks-for-picture';
+import { withAttached } from './attached';
+import { LovableTick } from './LovableTick';
+import { MessageBox } from './MessageBox';
 
 type Props = {
   choices: Choice[];
@@ -22,40 +24,9 @@ type Props = {
   /** Text of every saved entry, to show what is already answered. */
   entryBodies: string[];
   disabled: boolean;
-  onSend: (message: string) => Promise<unknown>;
+  onSend: (message: string, art?: boolean) => Promise<unknown>;
+  projectId: string;
 };
-
-/** A box to type or talk into. */
-function TalkBox({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (update: (current: string) => string) => void;
-}) {
-  return (
-    <div className="space-y-half">
-      <textarea
-        aria-label={label}
-        placeholder={label}
-        value={value}
-        onChange={(e) => {
-          const next = e.target.value;
-          onChange(() => next);
-        }}
-        rows={3}
-        className="w-full rounded-sm border bg-secondary px-base py-half text-sm text-high"
-      />
-      <VoiceButton
-        onText={(spoken) =>
-          onChange((current) => appendSpoken(current, spoken))
-        }
-      />
-    </div>
-  );
-}
 
 /**
  * Puts a small question mark beside something. Pressing it shows a longer
@@ -109,11 +80,14 @@ function ChoiceCard({
   entryBodies,
   disabled,
   onSend,
+  projectId,
 }: Omit<Props, 'choices'> & { choice: Choice }) {
   const [refusing, setRefusing] = useState(false);
   // An option's position, or 'own' for the blank one.
   const [picked, setPicked] = useState<number | 'own' | null>(null);
   const [note, setNote] = useState('');
+  const [files, setFiles] = useState<string[]>([]);
+  const [art, setArt] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   if (choice.kind === 'task') {
@@ -133,10 +107,34 @@ function ChoiceCard({
   }
 
   const answered = findAnswer(entryBodies, choice.question, replyFilename);
-  const send = async (answer: string) => {
+  // Written in the box: it may carry files, and may ask for a picture.
+  const offerArt = mentionsPicture(note) || art !== null;
+  const useArt = offerArt && (art ?? asksForPicture(note));
+  const writing = (
+    <>
+      <MessageBox
+        projectId={projectId}
+        label={
+          choice.kind === 'ask'
+            ? 'Why not, or what should be different?'
+            : 'Your own answer'
+        }
+        text={note}
+        onText={setNote}
+        files={files}
+        onFiles={setFiles}
+      />
+      {offerArt && <LovableTick checked={useArt} onChange={setArt} />}
+    </>
+  );
+  const send = async (answer: string, written = false) => {
     setError(null);
     try {
-      await onSend(answerMessage(choice.question, answer, replyFilename));
+      const message = answerMessage(choice.question, answer, replyFilename);
+      await onSend(
+        written ? withAttached(message, files) : message,
+        written && useArt
+      );
     } catch (err) {
       setError(`Could not send: ${(err as Error).message}`);
     }
@@ -145,7 +143,9 @@ function ChoiceCard({
   const pickedAnswer = () => {
     if (choice.kind !== 'pick' || picked === null) return null;
     if (picked === 'own') {
-      return note.trim() ? `My own answer: ${note.trim()}` : null;
+      return note.trim() || files.length
+        ? `My own answer: ${note.trim()}`
+        : null;
     }
     return `I choose ${optionLetter(picked)}: ${choice.options[picked]}`;
   };
@@ -194,19 +194,16 @@ function ChoiceCard({
           </div>
           {refusing && (
             <>
-              <TalkBox
-                label="Why not, or what should be different?"
-                value={note}
-                onChange={setNote}
-              />
+              {writing}
               <PrimaryButton
                 variant="default"
                 disabled={disabled}
                 onClick={() =>
                   void send(
-                    note.trim()
+                    note.trim() || files.length
                       ? `Not as it is: ${note.trim()}`
-                      : `No. ${choice.no}`.trim()
+                      : `No. ${choice.no}`.trim(),
+                    true
                   )
                 }
               >
@@ -243,15 +240,13 @@ function ChoiceCard({
               </Explained>
             );
           })}
-          {picked === 'own' && (
-            <TalkBox label="Your own answer" value={note} onChange={setNote} />
-          )}
+          {picked === 'own' && writing}
           <PrimaryButton
             variant="default"
             disabled={disabled || pickedAnswer() === null}
             onClick={() => {
               const answer = pickedAnswer();
-              if (answer) void send(answer);
+              if (answer) void send(answer, picked === 'own');
             }}
           >
             Enter

@@ -13,6 +13,7 @@ use axum::{
     http::{StatusCode, header},
     response::{IntoResponse, Json as ResponseJson, Response},
 };
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use utils::response::ApiResponse;
@@ -51,6 +52,10 @@ pub struct OptionSet {
     pub folder: String,
     pub title: String,
     pub options: Vec<MediaOption>,
+    /// When the set was made, to show it under the answer that made it.
+    pub made: String,
+    /// The option picked, once it has been answered.
+    pub picked: Option<u32>,
 }
 
 /// The content type of a file a choice may hold, or `None`.
@@ -171,15 +176,25 @@ fn read_set(dir: &Path, folder: String) -> Option<OptionSet> {
             option.file = None;
         }
     }
+    let list = dir.join(LIST);
+    let made = fs::metadata(if list.is_file() { &list } else { dir })
+        .and_then(|info| info.created().or_else(|_| info.modified()))
+        .map(|time| DateTime::<Utc>::from(time).to_rfc3339())
+        .unwrap_or_default();
+    let picked = fs::read_to_string(dir.join(PICKED))
+        .ok()
+        .and_then(|text| text.trim().parse().ok());
     (!options.is_empty()).then(|| OptionSet {
+        made,
+        picked,
         title: title.unwrap_or_else(|| folder.clone()),
         folder,
         options,
     })
 }
 
-/// The sets still waiting for a pick, newest name first.
-pub fn open_sets(folder: &Path) -> Vec<OptionSet> {
+/// Every set of choices, answered or not, newest name first.
+pub fn all_sets(folder: &Path) -> Vec<OptionSet> {
     let Ok(entries) = fs::read_dir(options_dir(folder)) else {
         return Vec::new();
     };
@@ -188,7 +203,6 @@ pub fn open_sets(folder: &Path) -> Vec<OptionSet> {
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
         .map(|entry| entry.file_name().to_string_lossy().to_string())
         .filter(|name| plain_name(name) && !name.starts_with('_'))
-        .filter(|name| !options_dir(folder).join(name).join(PICKED).exists())
         .collect();
     names.sort();
     names.reverse();
@@ -240,7 +254,7 @@ pub async fn list_handler(
     AxumPath(project_id): AxumPath<Uuid>,
 ) -> Result<ResponseJson<ApiResponse<Vec<OptionSet>>>, ApiError> {
     let project = project_with_folder(&deployment, project_id).await?;
-    let sets = open_sets(Path::new(&project.folder_path));
+    let sets = all_sets(Path::new(&project.folder_path));
     Ok(ResponseJson(ApiResponse::success(sets)))
 }
 
@@ -305,7 +319,7 @@ mod tests {
         put(root, "2026-12-24-pics/notes.exe", "x");
         put(root, "_discarded/old/x.png", "x");
 
-        let sets = open_sets(root);
+        let sets = all_sets(root);
         assert_eq!(sets.len(), 2);
         assert_eq!(sets[0].title, "Sword hit");
         let got: Vec<(u32, Option<&str>, &str)> = sets[0]
@@ -344,7 +358,7 @@ mod tests {
             fs::read_to_string(options_dir(root).join("_discarded/set/a.png")).unwrap(),
             "a.png"
         );
-        assert!(open_sets(root).is_empty());
+        assert_eq!(all_sets(root)[0].picked, Some(2));
     }
 
     #[test]

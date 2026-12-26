@@ -1,22 +1,28 @@
 import { useState } from 'react';
 import { PrimaryButton } from '@vibe/ui/components/PrimaryButton';
+import { withAttached } from './attached';
+import { MessageBox } from './MessageBox';
 import { searchWords, soundMessage } from './sound-options';
 
 /** Asks Claude for five sounds from Roblox Studio to choose between. */
 export function SoundOptions({
+  projectId,
   disabled,
   onSend,
 }: {
+  projectId: string;
   disabled: boolean;
   onSend: (message: string) => Promise<unknown>;
 }) {
   const [open, setOpen] = useState(false);
   const [purpose, setPurpose] = useState('');
+  const [files, setFiles] = useState<string[]>([]);
 
   const ask = async () => {
     if (!purpose.trim() || disabled) return;
     try {
-      await onSend(soundMessage(purpose, new Date()));
+      await onSend(withAttached(soundMessage(purpose, new Date()), files));
+      setFiles([]);
       setPurpose('');
       setOpen(false);
     } catch {
@@ -35,15 +41,13 @@ export function SoundOptions({
       </PrimaryButton>
       {open && (
         <div className="space-y-half rounded-sm border p-base">
-          <input
-            aria-label="What is the sound for?"
-            placeholder="What is the sound for? e.g. building being created"
-            value={purpose}
-            onChange={(e) => setPurpose(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void ask();
-            }}
-            className="w-full rounded-sm border bg-secondary px-base py-half text-sm text-high"
+          <MessageBox
+            projectId={projectId}
+            label="What is the sound for? e.g. building being created"
+            text={purpose}
+            onText={setPurpose}
+            files={files}
+            onFiles={setFiles}
           />
           {purpose.trim() && (
             <p className="text-sm text-high">
@@ -55,7 +59,9 @@ export function SoundOptions({
               Claude searches Roblox Studio (keep it open) for your words.
             </li>
             <li>It puts 5 free sounds in a SoundOptions folder.</li>
-            <li>They appear here under “Choose one”, to play and pick.</li>
+            <li>
+              Claude’s answer shows them in Saved entries, to play and pick.
+            </li>
             <li>Your pick goes into the game; the other four are deleted.</li>
           </ol>
           <PrimaryButton

@@ -7,6 +7,8 @@ import { ERROR_TEXT } from './colors';
 import { AttachedFiles } from './AttachedFiles';
 import { planLines } from './generate-plan';
 import { PictureBox } from './PictureBox';
+import { appendSpoken } from './voice-audio';
+import { VoiceButton } from './VoiceButton';
 
 /**
  * Generate image. The first press only says what will be used; nothing is
@@ -136,6 +138,12 @@ export function GenerateImage({
               add.mutate({ files, into: setWant });
             }}
             className="w-full rounded-sm border bg-secondary px-base py-half text-sm text-high"
+          />
+          <VoiceButton
+            onText={(spoken) => {
+              setDescription((current) => appendSpoken(current, spoken));
+              setPlan(null);
+            }}
           />
           {plan ? (
             <div className="space-y-half rounded-sm border border-brand p-half">

@@ -2,6 +2,8 @@
 // buttons for it. The format is asked for by the server (REPLY_FORMAT).
 
 // `more` is a longer explanation, shown only when asked for.
+import { splitAttached } from './attached';
+
 export type Choice =
   | { kind: 'ask'; question: string; yes: string; no: string; more?: string }
   | {
@@ -84,7 +86,8 @@ export function findAnswer(
   const start = `My answer to: ${question}\n`;
   const end = `\n(asked in ${replyFilename})`;
   for (const body of bodies) {
-    const clean = body.replace(/\r\n/g, '\n').trim();
+    // Files added to the answer are named after it.
+    const clean = splitAttached(body.replace(/\r\n/g, '\n')).text;
     if (clean.startsWith(start) && clean.endsWith(end)) {
       return clean.slice(start.length, -end.length);
     }

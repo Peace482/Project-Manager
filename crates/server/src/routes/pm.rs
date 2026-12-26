@@ -362,6 +362,17 @@ pub fn is_message_name(name: &str) -> bool {
         && !name.contains(REPLY_MARK)
 }
 
+/// True for a name that starts with a date, as every saved message does.
+fn is_dated(name: &str) -> bool {
+    let mut letters = name.chars();
+    "dddd-dd-dd_".chars().all(|want| {
+        letters.next().is_some_and(|c| match want {
+            'd' => c.is_ascii_digit(),
+            other => c == other,
+        })
+    })
+}
+
 /// The message an answer file belongs to, if `name` is an answer file.
 fn reply_parent(name: &str) -> Option<String> {
     if !name.ends_with(".md") {
@@ -592,7 +603,11 @@ pub fn read_inbox(folder: &Path) -> std::io::Result<Vec<InboxItem>> {
         if let Some(stamp) = name.strip_suffix(NEW_CONVERSATION_EXT) {
             markers.push(stamp.to_string());
         } else if is_message_name(&name) {
-            messages.push(name);
+            // Only dated messages are listed. A note some other tool left here
+            // would have no date and sit above everything for good.
+            if is_dated(&name) {
+                messages.push(name);
+            }
         } else if let Some(parent) = reply_parent(&name) {
             answers.entry(parent).or_default().push(name);
         }
@@ -730,6 +745,16 @@ mod tests {
         assert_eq!(listed[0].body, "second\nline two");
         assert_eq!(listed[1].body, "first 👋 café");
         assert!(listed[0].saved.is_some());
+    }
+
+    #[test]
+    fn undated_notes_are_never_listed() {
+        let dir = tempfile::tempdir().unwrap();
+        save_entry(dir.path(), "real", Local::now()).unwrap();
+        fs::write(dir.path().join("pm/inbox/log-draft.md"), "a note").unwrap();
+        let listed = read_inbox(dir.path()).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].body, "real");
     }
 
     #[test]

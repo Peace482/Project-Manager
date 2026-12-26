@@ -62,7 +62,7 @@ Each project can have rules that limit what Claude does there.
 
 ### Choices, sounds and pictures (added 2026-12-25)
 
-**Choices to look at or listen to.** A set is a folder `pm/options/<date-name>/` holding the files (png, jpg, webp, gif, svg, wav, mp3, ogg, m4a) and `OPTIONS.md`, which lists them in order. The project page shows each set as A, B, C with a picture or a play button and one line. A 3D model is shown as a screenshot picture.
+**Choices to look at or listen to.** A set is a folder `pm/options/<date-name>/` holding the files (png, jpg, webp, gif, svg, wav, mp3, ogg, m4a) and `OPTIONS.md`, which lists them in order. Each set shows inside the answer that made it, as the same multiple choice as other questions: A, B, C with a picture or a play button and one line, then "Something else" to write your own. A 3D model is shown as a screenshot picture.
 - Picking sends "Build option N from pm/options/<folder>. Only that one, then stop." Only after it is sent are the other files moved to `pm/options/_discarded/<folder>/`. Nothing is deleted.
 - The app serves only those file types, and only from that project's own `pm/options/`.
 - New projects get the rule: for anything visual, audio or about game feel, make 3 to 5 options, stop and wait; commit after every approved change; free tools only; never download audio or video from YouTube or anywhere without the rights. Every send is also told the OPTIONS.md format.
@@ -167,6 +167,10 @@ Each project can have rules that limit what Claude does there.
 - **2026-12-25:** Sound file to words and the "Use reference photos" setting are removed; reference pictures go with each request.
 - **2026-12-25:** Tidy never touches the checklist.
 - **2026-12-25:** PersonalOS keeps a current record of all projects, so a phone chat knows what is going on.
+
+- **2026-12-26:** Picture and sound choices show inside the answer, never in a box above the inbox, and always have a blank option to write your own.
+- **2026-12-26:** Every box for writing a message can also take talking, pasted pictures and files.
+- **2026-12-26:** Nothing may stay stuck at the top of Saved entries; only dated messages are listed.
 
 ## Not yet decided
 - Which worker comes second. It depends on the paid plans the owner has.

@@ -7,7 +7,8 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - See a checklist and percent done for each project.
 - Ask about your GitLab projects from any send.
 - New work in a project with a GitHub copy is saved and uploaded right away (Build sends).
-- Pick between pictures, sounds or 3D screenshots on the project page.
+- Pick between pictures, sounds or 3D screenshots right inside Claude's answer, or write your own.
+- Talk, paste or add files in every message box.
 - Open Game development for Sound options and Generate image, or ask for either in the inbox (pictures not yet tried with the real Lovable).
 - Ask Claude on the phone what is going on: PersonalOS keeps a current record.
 
@@ -59,6 +60,18 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - [x] Make pictures and sound options from the inbox too (2026-12-25; fake Lovable only)
 - [x] Remove Sound file to words (2026-12-25)
 - [x] A current record of all projects in PersonalOS (2026-12-25)
+
+### Changes asked for on 2026-12-26
+- [x] Nothing undated stays at the top of Saved entries (2026-12-26)
+- [x] Picture and sound choices sit inside the answer, not above the inbox (2026-12-26)
+- [x] A blank "Something else" on those choices (2026-12-26)
+- [x] Microphone, paste and files in every message box (2026-12-26)
+
+### Choices made on 2026-12-26 (without asking)
+- The Rules box got the microphone only, since a file is not a rule.
+- A choice set shows under the first answer written after it.
+- "Something else" on pictures ticks the Lovable box when the words ask for a change; it can be unticked before Enter.
+- The stray note left in the inbox folder was not deleted, only no longer listed.
 
 ### Choices made on 2026-12-25 (without asking)
 - A 3D model is shown as a screenshot picture; there is no 3D viewer.

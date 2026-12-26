@@ -76,7 +76,15 @@ export type MediaOption = { number: number, description: string,
  */
 file: string | null, };
 
-export type OptionSet = { folder: string, title: string, options: Array<MediaOption>, };
+export type OptionSet = { folder: string, title: string, options: Array<MediaOption>, 
+/**
+ * When the set was made, to show it under the answer that made it.
+ */
+made: string, 
+/**
+ * The option picked, once it has been answered.
+ */
+picked: number | null, };
 
 export type PickOption = { number: number, };
 
