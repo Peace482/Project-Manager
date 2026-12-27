@@ -17,6 +17,7 @@ import { asksForPicture, mentionsPicture } from './asks-for-picture';
 import { withAttached } from './attached';
 import { LovableTick } from './LovableTick';
 import { MessageBox } from './MessageBox';
+import { useRoute } from './route';
 
 type Props = {
   choices: Choice[];
@@ -24,7 +25,11 @@ type Props = {
   /** Text of every saved entry, to show what is already answered. */
   entryBodies: string[];
   disabled: boolean;
-  onSend: (message: string, art?: boolean) => Promise<unknown>;
+  onSend: (
+    message: string,
+    art?: boolean,
+    newAgent?: boolean
+  ) => Promise<unknown>;
   projectId: string;
 };
 
@@ -88,6 +93,7 @@ function ChoiceCard({
   const [note, setNote] = useState('');
   const [files, setFiles] = useState<string[]>([]);
   const [art, setArt] = useState<boolean | null>(null);
+  const route = useRoute();
   const [error, setError] = useState<string | null>(null);
 
   if (choice.kind === 'task') {
@@ -133,7 +139,8 @@ function ChoiceCard({
       const message = answerMessage(choice.question, answer, replyFilename);
       await onSend(
         written ? withAttached(message, files) : message,
-        written && useArt
+        written && useArt,
+        route.newAgent
       );
     } catch (err) {
       setError(`Could not send: ${(err as Error).message}`);
@@ -164,13 +171,14 @@ function ChoiceCard({
         </p>
       ) : choice.kind === 'ask' ? (
         <>
+          {route.choice}
           <div className="flex items-center gap-base">
             <button
               type="button"
               className={`${ROUND} bg-brand text-on-brand`}
               aria-label={`Yes: ${choice.question}`}
               title="Yes, send now"
-              disabled={disabled}
+              disabled={disabled || route.blocked}
               onClick={() => void send(`Yes. ${choice.yes}`.trim())}
             >
               <CheckIcon size={20} weight="bold" />
@@ -197,7 +205,7 @@ function ChoiceCard({
               {writing}
               <PrimaryButton
                 variant="default"
-                disabled={disabled}
+                disabled={disabled || route.blocked}
                 onClick={() =>
                   void send(
                     note.trim() || files.length
@@ -241,9 +249,10 @@ function ChoiceCard({
             );
           })}
           {picked === 'own' && writing}
+          {route.choice}
           <PrimaryButton
             variant="default"
-            disabled={disabled || pickedAnswer() === null}
+            disabled={disabled || route.blocked || pickedAnswer() === null}
             onClick={() => {
               const answer = pickedAnswer();
               if (answer) void send(answer, picked === 'own');

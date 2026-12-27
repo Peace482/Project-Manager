@@ -21,6 +21,7 @@ use uuid::Uuid;
 
 use super::{
     pm::{project_with_folder, save_entry, scaffold_project},
+    pm_add,
     pm_options::{file_inside, media_type},
     pm_reply::{self, Art},
 };
@@ -299,6 +300,8 @@ pub struct GenerateImage {
     pub have: Vec<String>,
     /// Attached pictures of what the owner wants.
     pub want: Vec<String>,
+    /// Run beside what is running, rather than waiting for it (the default).
+    pub new_agent: bool,
 }
 
 /// The Generate button.
@@ -316,10 +319,6 @@ pub async fn generate_handler(
     }
     let project = project_with_folder(&deployment, project_id).await?;
     let folder = PathBuf::from(&project.folder_path);
-    // Checked before anything is saved; `start` checks again under its lock.
-    if pm_reply::is_busy(&folder) {
-        return Err(bad(pm_reply::BUSY_FOR_ART));
-    }
     let now = Local::now();
     let today = now.format("%Y-%m-%d").to_string();
     let failed = |e: std::io::Error| bad(format!("Could not prepare the request: {e}"));
@@ -345,6 +344,16 @@ pub async fn generate_handler(
     });
     let art = art_for(&home);
     let entry = save_entry(&folder, &body, now).map_err(failed)?;
+    let how = pm_add::Later {
+        plan: false,
+        minutes: MINUTES,
+        art: true,
+        note: false,
+    };
+    if !payload.new_agent && pm_reply::add_to_running(&folder, &entry.filename, &body, &how).await?
+    {
+        return Ok(ResponseJson(ApiResponse::success(())));
+    }
     pm_reply::start(
         &deployment.db().pool,
         project_id,

@@ -12,6 +12,9 @@ The project's spec is [SPEC.md](SPEC.md) (with its Decisions section) and its ch
 - Work only on the item he asks for, never the whole checklist.
 - Otherwise, no confirmations and no read-only modes.
 
+## New inputs
+- Anything that sends a message shows the "add to running work / new agent" switch: use `useRoute` in `packages/web-core/src/pages/pm/route.tsx`.
+
 ## Keeping pm/ tidy
 - The only permanent files in pm/ are SPEC.md, STATUS.md, AGENTS.md and DECISIONS.md.
 - Put each job's plan, progress and report in its own folder in pm/runs/, named with the date as YYYY-MM-DD and a short name.

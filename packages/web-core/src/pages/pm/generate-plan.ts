@@ -16,6 +16,7 @@ export function planLines(plan: GeneratePlan): string[] {
         ]
       : []),
     'Claude’s answer in Saved entries shows the pictures. Pick one or write your own answer.',
+    'If work is running, this waits for it to finish, unless you pick New agent.',
     'Claude runs this as a send, which uses some of your Claude limit too.',
   ];
 }

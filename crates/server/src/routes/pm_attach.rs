@@ -6,7 +6,7 @@ use std::{fs, path::Path};
 use axum::{
     body::Bytes,
     extract::{Path as AxumPath, Query, State},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Json as ResponseJson, Response},
 };
 use chrono::{DateTime, Local};
@@ -14,7 +14,10 @@ use serde::{Deserialize, Serialize};
 use utils::response::ApiResponse;
 use uuid::Uuid;
 
-use super::pm::{ensure_gitignore, project_with_folder};
+use super::{
+    pm::{ensure_gitignore, project_with_folder},
+    pm_options::ranged,
+};
 use crate::{DeploymentImpl, error::ApiError};
 
 /// Largest file taken, in bytes.
@@ -73,6 +76,7 @@ pub async fn attach(
 pub async fn file(
     State(deployment): State<DeploymentImpl>,
     AxumPath((project_id, name)): AxumPath<(Uuid, String)>,
+    request: HeaderMap,
 ) -> Result<Response, ApiError> {
     let project = project_with_folder(&deployment, project_id).await?;
     let files = Path::new(&project.folder_path).join("pm/inbox/files");
@@ -99,7 +103,7 @@ pub async fn file(
             },
         ),
     ];
-    Ok((headers, bytes).into_response())
+    Ok((headers, ranged(&request, bytes)).into_response())
 }
 
 fn content_type(name: &str) -> Option<&'static str> {

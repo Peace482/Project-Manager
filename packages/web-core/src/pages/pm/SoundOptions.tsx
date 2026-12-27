@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { PrimaryButton } from '@vibe/ui/components/PrimaryButton';
 import { withAttached } from './attached';
 import { MessageBox } from './MessageBox';
+import { useRoute } from './route';
 import { searchWords, soundMessage } from './sound-options';
 
 /** Asks Claude for five sounds from Roblox Studio to choose between. */
@@ -12,16 +13,25 @@ export function SoundOptions({
 }: {
   projectId: string;
   disabled: boolean;
-  onSend: (message: string) => Promise<unknown>;
+  onSend: (
+    message: string,
+    art?: boolean,
+    newAgent?: boolean
+  ) => Promise<unknown>;
 }) {
   const [open, setOpen] = useState(false);
   const [purpose, setPurpose] = useState('');
   const [files, setFiles] = useState<string[]>([]);
+  const route = useRoute();
 
   const ask = async () => {
-    if (!purpose.trim() || disabled) return;
+    if (!purpose.trim() || disabled || route.blocked) return;
     try {
-      await onSend(withAttached(soundMessage(purpose, new Date()), files));
+      await onSend(
+        withAttached(soundMessage(purpose, new Date()), files),
+        false,
+        route.newAgent
+      );
       setFiles([]);
       setPurpose('');
       setOpen(false);
@@ -64,9 +74,10 @@ export function SoundOptions({
             </li>
             <li>Your pick goes into the game; the other four are deleted.</li>
           </ol>
+          {route.choice}
           <PrimaryButton
             variant="default"
-            disabled={disabled || !purpose.trim()}
+            disabled={disabled || route.blocked || !purpose.trim()}
             onClick={() => void ask()}
           >
             Find sounds

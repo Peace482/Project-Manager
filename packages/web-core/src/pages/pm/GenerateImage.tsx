@@ -7,6 +7,7 @@ import { ERROR_TEXT } from './colors';
 import { AttachedFiles } from './AttachedFiles';
 import { planLines } from './generate-plan';
 import { PictureBox } from './PictureBox';
+import { useRoute } from './route';
 import { appendSpoken } from './voice-audio';
 import { VoiceButton } from './VoiceButton';
 
@@ -16,16 +17,14 @@ import { VoiceButton } from './VoiceButton';
  */
 export function GenerateImage({
   projectId,
-  disabled,
   onStarted,
 }: {
   projectId: string;
-  /** True while a send runs: Generate waits for it. */
-  disabled: boolean;
   onStarted: () => void;
 }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const route = useRoute();
   const [description, setDescription] = useState('');
   const [plan, setPlan] = useState<GeneratePlan | null>(null);
   // Pictures of what is already made, and of what is wanted.
@@ -76,7 +75,13 @@ export function GenerateImage({
     onSuccess: setPlan,
   });
   const generate = useMutation({
-    mutationFn: () => pmApi.generate(projectId, { description, have, want }),
+    mutationFn: () =>
+      pmApi.generate(projectId, {
+        description,
+        have,
+        want,
+        new_agent: route.newAgent,
+      }),
     onSuccess: () => {
       setDescription('');
       setHave([]);
@@ -152,9 +157,10 @@ export function GenerateImage({
                   <li key={line}>{line}</li>
                 ))}
               </ul>
+              {route.choice}
               <PrimaryButton
                 variant="default"
-                disabled={disabled || generate.isPending}
+                disabled={route.blocked || generate.isPending}
                 onClick={() => generate.mutate()}
               >
                 {plan.stand_in ? 'Generate (test)' : 'Yes, use Lovable credits'}
@@ -168,11 +174,6 @@ export function GenerateImage({
             >
               Show what it will use
             </PrimaryButton>
-          )}
-          {disabled && (
-            <p className="text-xs text-low">
-              Wait for the running sends to finish first.
-            </p>
           )}
           {error && (
             <p role="alert" className={`text-sm ${ERROR_TEXT}`}>

@@ -85,6 +85,13 @@ Each project can have rules that limit what Claude does there.
 
 **Not enforced:** the block covers the Claude that runs a send. A send could still reach Lovable by starting another Claude from a command, or press Generate by calling the app's own address. Nothing does either by itself.
 
+### Adding to running work (added 2026-12-26)
+While a send runs, every input shows "Add to the running work" (the default) or "New agent".
+- **Add:** a Claude Code hook hands the message to the running send after its current step, or just before it would finish. The answer appears under the first message, and the added one says whether it was read.
+- It waits and runs afterwards instead when it needs something the running send does not have: Lovable, or the other of Build and Plan. So does anything not read in time. Stopping the work means unread messages are not sent.
+- The added message gets its own time limit on top of what has passed.
+- **New agent:** works beside it in its own copy, as before. Copies have no Roblox Studio connection.
+
 ### The project brain
 - Adding a project creates `pm/SPEC.md`, `pm/STATUS.md`, `pm/AGENTS.md` and `CLAUDE.md`.
 - What the owner says in the inbox updates the spec and checklist. A complete reversal makes it ask once.
@@ -171,6 +178,9 @@ Each project can have rules that limit what Claude does there.
 - **2026-12-26:** Picture and sound choices show inside the answer, never in a box above the inbox, and always have a blank option to write your own.
 - **2026-12-26:** Every box for writing a message can also take talking, pasted pictures and files.
 - **2026-12-26:** Nothing may stay stuck at the top of Saved entries; only dated messages are listed.
+
+- **2026-12-26:** A message sent while work is running is added to that work by default, read between two steps, as Claude.ai does. "New agent" stays as a choice (up to 4). This goes for every input, and every new one.
+- **2026-12-26:** Sounds must show their true length at once.
 
 ## Not yet decided
 - Which worker comes second. It depends on the paid plans the owner has.

@@ -20,6 +20,8 @@ import type { OptionSet } from 'shared/types';
 import { MediaChoice } from './MediaChoice';
 import { optionsKey, setsByReply } from './option-pick';
 import { LovableTick } from './LovableTick';
+import { MAX_SENDS, RunningSends, useRoute } from './route';
+import { addedNote } from './added-note';
 import { SoundOptions } from './SoundOptions';
 import { GenerateImage } from './GenerateImage';
 import { splitReply } from './split-reply';
@@ -47,11 +49,11 @@ type SendRequest = {
   minutes: number;
   /** The owner let this message use Lovable. */
   art?: boolean;
+  /** Start another agent instead of adding to the running work. */
+  newAgent?: boolean;
 };
 /** How often the page checks while a send is running. */
 const RUNNING_POLL_MS = 2000;
-/** Most sends one project can run at once. Matches the server. */
-const MAX_SENDS = 4;
 /** Small grey date, or nothing when the time is unknown. */
 function SavedAt({ value }: { value: string | null }) {
   if (!value) return null;
@@ -100,6 +102,33 @@ function ReplyBody({
 
 export function PmProjectInboxPage() {
   const { projectId } = useParams({ strict: false });
+  const { data: jobs } = useQuery({
+    queryKey: ['pm-jobs', projectId],
+    // So the finish sound plays while another tab is in front.
+    refetchIntervalInBackground: true,
+    queryFn: () => pmApi.listJobs(projectId!),
+    enabled: !!projectId,
+    refetchInterval: (query) =>
+      query.state.data?.some((job) => job.state === 'running')
+        ? RUNNING_POLL_MS
+        : false,
+  });
+  const running = jobs?.filter((job) => job.state === 'running').length ?? 0;
+
+  // Every input below reads this, to offer where its message goes.
+  return (
+    <RunningSends.Provider value={running}>
+      <ProjectPage jobs={jobs} />
+    </RunningSends.Provider>
+  );
+}
+
+function ProjectPage({
+  jobs,
+}: {
+  jobs: Awaited<ReturnType<typeof pmApi.listJobs>> | undefined;
+}) {
+  const { projectId } = useParams({ strict: false });
   const queryClient = useQueryClient();
   const [text, setText] = useState('');
   // Files added to the message being written, shown under the box.
@@ -131,23 +160,17 @@ export function PmProjectInboxPage() {
     enabled: !!projectId,
     // Keep checking while a send runs, so its answer appears by itself.
     refetchInterval: (query) =>
-      query.state.data?.some((entry) => entry.reply.running)
+      query.state.data?.some(
+        (entry) =>
+          entry.reply.running ||
+          entry.reply.added?.state === 'waiting' ||
+          entry.reply.added?.state === 'later'
+      )
         ? RUNNING_POLL_MS
         : false,
   });
 
   const jobsKey = ['pm-jobs', projectId];
-  const { data: jobs } = useQuery({
-    queryKey: jobsKey,
-    // So the finish sound plays while another tab is in front.
-    refetchIntervalInBackground: true,
-    queryFn: () => pmApi.listJobs(projectId!),
-    enabled: !!projectId,
-    refetchInterval: (query) =>
-      query.state.data?.some((job) => job.state === 'running')
-        ? RUNNING_POLL_MS
-        : false,
-  });
   useFinishSound(jobs);
   const runningCount =
     jobs?.filter((job) => job.state === 'running').length ?? 0;
@@ -202,9 +225,17 @@ export function PmProjectInboxPage() {
       plan,
       minutes,
       art,
+      newAgent,
     }: SendRequest) => {
       const saved = await pmApi.addInboxEntry(projectId!, { text: entryText });
-      await pmApi.sendToClaude(projectId!, saved.filename, plan, minutes, art);
+      await pmApi.sendToClaude(
+        projectId!,
+        saved.filename,
+        plan,
+        minutes,
+        art,
+        newAgent
+      );
     },
     onSuccess: (_result, { text: entryText }) => {
       setSendError(null);
@@ -281,25 +312,30 @@ export function PmProjectInboxPage() {
     },
   });
 
-  // Up to MAX_SENDS sends at once; each message can only be answered once at a time.
-  const sendBlocked = sendMutation.isPending || runningCount >= MAX_SENDS;
+  const route = useRoute();
+  // One press at a time. A full set of agents only stops asking for another.
+  const sendBlocked = sendMutation.isPending;
 
   const offerArt = !planMode && (mentionsPicture(text) || artChoice !== null);
   const art = offerArt && (artChoice ?? asksForPicture(text));
-  // Pictures are paid for, so they are never made beside another send.
-  const artWaits = art && runningCount > 0;
 
   const canSend =
     (text.trim() !== '' || attached.length > 0) &&
     !sendBlocked &&
-    !artWaits &&
+    !route.blocked &&
     !attachMutation.isPending;
 
   const handleSend = () => {
     if (!canSend) return;
     setSendError(null);
     const message = withAttached(text, attached);
-    sendMutation.mutate({ text: message, plan: planMode, minutes, art });
+    sendMutation.mutate({
+      text: message,
+      plan: planMode,
+      minutes,
+      art,
+      newAgent: route.newAgent,
+    });
   };
 
   const shownJobs = jobs && recentSends(jobs, Date.now());
@@ -340,11 +376,13 @@ export function PmProjectInboxPage() {
               projectId={projectId}
               key={`sounds-${projectId}`}
               disabled={sendBlocked}
-              onSend={(message) =>
+              onSend={(message, art, newAgent) =>
                 sendMutation.mutateAsync({
                   text: message,
                   plan: false,
                   minutes,
+                  art,
+                  newAgent,
                 })
               }
             />
@@ -352,7 +390,6 @@ export function PmProjectInboxPage() {
             <GenerateImage
               key={`generate-${projectId}`}
               projectId={projectId}
-              disabled={runningCount > 0}
               onStarted={() => {
                 void queryClient.invalidateQueries({ queryKey: jobsKey });
                 void queryClient.invalidateQueries({ queryKey: inboxKey });
@@ -443,13 +480,9 @@ export function PmProjectInboxPage() {
                   from under the answer.
                 </p>
               )}
-              {artWaits && (
-                <p className="text-xs text-low">
-                  Wait for the running sends to finish first.
-                </p>
-              )}
             </div>
           )}
+          {route.choice}
           <PrimaryButton
             variant="default"
             onClick={handleSend}
@@ -476,9 +509,9 @@ export function PmProjectInboxPage() {
         <section className="space-y-2">
           <h2 className="text-base font-medium text-high">Sends</h2>
           <p className="text-xs text-low">
-            Up to {MAX_SENDS} sends can run at once. A send that overlaps
-            another works in its own copy, and the changes are combined
-            afterwards.
+            A message sent while work is running is added to it. Pick New agent
+            to work beside it instead: up to {MAX_SENDS} at once, each in its
+            own copy, and the changes are combined afterwards.
           </p>
           {shownJobs?.length === 0 && (
             <p className="text-low">Nothing running or recent.</p>
@@ -572,6 +605,17 @@ export function PmProjectInboxPage() {
                       </PrimaryButton>
                     </div>
                   )}
+                  {entry.reply.added && (
+                    <p className="mt-2 text-sm text-brand">
+                      {addedNote(entry.reply.added)}{' '}
+                      <a
+                        className="underline"
+                        href={`#${entryElementId(entry.reply.added.to)}`}
+                      >
+                        See it
+                      </a>
+                    </p>
+                  )}
                   {entry.reply.error && (
                     <p role="alert" className={`mt-2 text-sm ${ERROR_TEXT}`}>
                       {entry.reply.error}
@@ -596,12 +640,13 @@ export function PmProjectInboxPage() {
                             replyFilename={reply.filename}
                             entryBodies={entries.map((saved) => saved.body)}
                             disabled={sendBlocked}
-                            onSend={(message, art) =>
+                            onSend={(message, art, newAgent) =>
                               sendMutation.mutateAsync({
                                 text: message,
                                 plan: planMode,
                                 minutes,
                                 art: art && !planMode,
+                                newAgent,
                               })
                             }
                           />

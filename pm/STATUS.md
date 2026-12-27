@@ -9,6 +9,7 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - New work in a project with a GitHub copy is saved and uploaded right away (Build sends).
 - Pick between pictures, sounds or 3D screenshots right inside Claude's answer, or write your own.
 - Talk, paste or add files in every message box.
+- Send more while Claude is working: it is added to that work, or starts a new agent if you pick that.
 - Open Game development for Sound options and Generate image, or ask for either in the inbox (pictures not yet tried with the real Lovable).
 - Ask Claude on the phone what is going on: PersonalOS keeps a current record.
 
@@ -51,6 +52,9 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - [x] D. Reference photos, and a Generate image button that uses Lovable (2026-12-25; tested with a fake Lovable only)
 - [ ] Press Generate for the first time with the real Lovable, and check the pictures arrive
 - [x] E. Write it all up (2026-12-25)
+
+- [x] Send while work runs: add to it by default, or start a new agent, on every input (2026-12-26)
+- [x] An added sound file shows its full length at once (2026-12-26)
 
 ### Changes asked for on 2026-12-25
 - [x] Tidy never touches the checklist (2026-12-25)

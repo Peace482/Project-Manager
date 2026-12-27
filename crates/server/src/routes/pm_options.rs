@@ -10,7 +10,7 @@ use std::{
 use axum::{
     Json,
     extract::{Path as AxumPath, State},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Json as ResponseJson, Response},
 };
 use chrono::{DateTime, Utc};
@@ -82,8 +82,40 @@ pub fn file_inside(dir: &Path, name: &str) -> Option<PathBuf> {
     (file.parent() == Some(dir.as_path()) && file.is_file()).then_some(file)
 }
 
+/// The part of a file a `Range` header asks for, as first and last byte.
+fn wanted(asked: &str, len: usize) -> Option<(usize, usize)> {
+    let (from, to) = asked.strip_prefix("bytes=")?.split_once('-')?;
+    let last = len.checked_sub(1)?;
+    let (from, to) = match (from.parse::<usize>(), to.parse::<usize>()) {
+        (Ok(from), Ok(to)) => (from, to.min(last)),
+        (Ok(from), Err(_)) if to.is_empty() => (from, last),
+        // `-500` means the last 500 bytes.
+        (Err(_), Ok(count)) if from.is_empty() && count > 0 => (len.saturating_sub(count), last),
+        _ => return None,
+    };
+    (from <= to).then_some((from, to))
+}
+
+/// Sends a file, or the part of it asked for. A player needs parts to find how
+/// long a sound is without playing it through.
+pub fn ranged(request: &HeaderMap, mut bytes: Vec<u8>) -> Response {
+    let len = bytes.len();
+    let asked = request
+        .get(header::RANGE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| wanted(value, len));
+    let parts = [(header::ACCEPT_RANGES, "bytes")];
+    let Some((from, to)) = asked else {
+        return (parts, bytes).into_response();
+    };
+    bytes.truncate(to + 1);
+    let part = bytes.split_off(from);
+    let range = [(header::CONTENT_RANGE, format!("bytes {from}-{to}/{len}"))];
+    (StatusCode::PARTIAL_CONTENT, parts, range, part).into_response()
+}
+
 /// Sends a picture or sound, locked down so that it can only be shown.
-pub fn media_response(file: &Path) -> Response {
+pub fn media_response(file: &Path, request: &HeaderMap) -> Response {
     let name = file.file_name().unwrap_or_default().to_string_lossy();
     let (Some(kind), Ok(bytes)) = (media_type(&name), fs::read(file)) else {
         return StatusCode::NOT_FOUND.into_response();
@@ -97,7 +129,7 @@ pub fn media_response(file: &Path) -> Response {
             "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         ),
     ];
-    (headers, bytes).into_response()
+    (headers, ranged(request, bytes)).into_response()
 }
 
 fn options_dir(folder: &Path) -> PathBuf {
@@ -261,6 +293,7 @@ pub async fn list_handler(
 pub async fn file_handler(
     State(deployment): State<DeploymentImpl>,
     AxumPath((project_id, set, name)): AxumPath<(Uuid, String, String)>,
+    request: HeaderMap,
 ) -> Result<Response, ApiError> {
     let project = project_with_folder(&deployment, project_id).await?;
     let options = options_dir(Path::new(&project.folder_path));
@@ -273,7 +306,7 @@ pub async fn file_handler(
         })
         .flatten();
     Ok(match found {
-        Some(file) => media_response(&file),
+        Some(file) => media_response(&file, &request),
         None => StatusCode::NOT_FOUND.into_response(),
     })
 }
@@ -359,6 +392,22 @@ mod tests {
             "a.png"
         );
         assert_eq!(all_sets(root)[0].picked, Some(2));
+    }
+
+    #[test]
+    fn parts_of_a_file_can_be_asked_for() {
+        assert_eq!(wanted("bytes=0-99", 10), Some((0, 9)));
+        assert_eq!(wanted("bytes=4-", 10), Some((4, 9)));
+        assert_eq!(wanted("bytes=-3", 10), Some((7, 9)));
+        for bad in [
+            "bytes=10-",
+            "bytes=5-2",
+            "bytes=a-b",
+            "items=0-1",
+            "bytes=-",
+        ] {
+            assert_eq!(wanted(bad, 10), None, "{bad}");
+        }
     }
 
     #[test]

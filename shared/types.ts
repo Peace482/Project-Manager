@@ -106,7 +106,11 @@ have: Array<string>,
 /**
  * Attached pictures of what the owner wants.
  */
-want: Array<string>, };
+want: Array<string>, 
+/**
+ * Run beside what is running, rather than waiting for it (the default).
+ */
+new_agent: boolean, };
 
 export type CreateInboxEntry = { text: string, };
 
@@ -127,7 +131,19 @@ export type StatusView = { markdown: string, done: number, total: number, };
 
 export type Transcript = { text: string, };
 
-export type ReplyStatus = { running: boolean, error: string | null, };
+export type ReplyStatus = { running: boolean, error: string | null, 
+/**
+ * Set for a message that was added to another message's send.
+ */
+added: Added | null, };
+
+export type AddState = "waiting" | "later" | "read" | "dropped";
+
+export type Added = { 
+/**
+ * The message whose send it was added to.
+ */
+to: string, state: AddState, };
 
 export type RunUsage = { 
 /**

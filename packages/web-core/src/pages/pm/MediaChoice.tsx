@@ -8,6 +8,7 @@ import { withAttached } from './attached';
 import { ERROR_TEXT } from './colors';
 import { LovableTick } from './LovableTick';
 import { MessageBox } from './MessageBox';
+import { useRoute } from './route';
 import { answerMessage, findAnswer, optionLetter } from './next-choices';
 import {
   optionFileUrl,
@@ -34,7 +35,11 @@ export function MediaChoice({
   replyFilename: string;
   entryBodies: string[];
   disabled: boolean;
-  onSend: (message: string, art?: boolean) => Promise<unknown>;
+  onSend: (
+    message: string,
+    art?: boolean,
+    newAgent?: boolean
+  ) => Promise<unknown>;
 }) {
   const queryClient = useQueryClient();
   // An option's number, or 'own' for the blank one.
@@ -44,6 +49,7 @@ export function MediaChoice({
   const [art, setArt] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const route = useRoute();
 
   const answered =
     findAnswer(entryBodies, set.title, replyFilename) ??
@@ -66,7 +72,8 @@ export function MediaChoice({
       const message = answerMessage(set.title, answer, replyFilename);
       await onSend(
         withAttached(message, picked === 'own' ? files : []),
-        picked === 'own' && useArt
+        picked === 'own' && useArt,
+        route.newAgent
       );
       // Moved only after the pick has gone.
       if (chosen) {
@@ -163,9 +170,10 @@ export function MediaChoice({
               {pictures && <LovableTick checked={useArt} onChange={setArt} />}
             </>
           )}
+          {route.choice}
           <PrimaryButton
             variant="default"
-            disabled={disabled || sending || !ready}
+            disabled={disabled || route.blocked || sending || !ready}
             onClick={() => void send()}
           >
             Enter

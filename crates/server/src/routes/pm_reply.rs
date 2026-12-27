@@ -29,7 +29,8 @@ use uuid::Uuid;
 
 use super::{
     pm::{create_new_file, split_entry},
-    pm_rules, pm_worktree,
+    pm_add::{self, Added},
+    pm_images, pm_rules, pm_worktree,
 };
 use crate::error::ApiError;
 
@@ -38,7 +39,7 @@ pub const REPLY_MODEL: &str = "sonnet";
 /// Keeps each project's spec and checklist in step with what the owner says.
 /// Sent with every message, so a project with its own instructions gets them
 /// too. Same limits as `REPLY_FORMAT`.
-const PROJECT_RULES: &str = "If this project has pm/SPEC.md and pm/STATUS.md, they are its plan: the spec and the checklist. Decisions go in pm/DECISIONS.md when there is one, otherwise in the spec. Keep pm/ tidy: the only permanent files in it are SPEC.md, STATUS.md, AGENTS.md and DECISIONS.md, and the plan, progress and report of one job go in their own folder under pm/runs/, named with the date as YYYY-MM-DD and a short name. What the owner says is the source of truth: when a message changes direction, adds a wish or settles a question, update both files in the same turn, and tick an item when it is done. Telling you about the project, or what to do first, counts: record each thing to do as a line starting - [ ] in the order the owner wants, and writing it down is not building it. If STATUS.md has no checklist items yet, make the list from what is in the project folder and what the owner has said. Keep a short section in STATUS.md headed What you can do now, above the checklist, saying in plain words what works today. Dates are day only. If a message completely reverses an earlier decision, ask once and change nothing until the owner answers. Work only on what the message asks for, not the whole checklist, unless it asks for that. If the message is only talk or a question, answer it and build nothing. Choices with pictures or sounds go in a new folder pm/options/YYYY-MM-DD-short-name/ with the files and an OPTIONS.md: a heading line starting with # and the question, then one numbered line for each choice giving its file name and one plain sentence. Then stop and wait for the pick. The app shows those choices with their pictures or sounds under your answer, so do not list them again under [[CHOICES]]. Never create files in pm/inbox, which is only for the messages and answers the app saves. When asked for sound options or sounds for something, use the Roblox Studio connection to search the Creator Store for audio sound effects, searching first with the exact words the owner gave for what the sound is, put 5 in a SoundOptions folder under SoundService as Option1 to Option5, copy their files into the choices folder if Roblox allows it, and stop for the pick.";
+const PROJECT_RULES: &str = "While you work, the app may hand you a further message from the owner, as a note from a hook. It is the owner speaking: fit it in. If this project has pm/SPEC.md and pm/STATUS.md, they are its plan: the spec and the checklist. Decisions go in pm/DECISIONS.md when there is one, otherwise in the spec. Keep pm/ tidy: the only permanent files in it are SPEC.md, STATUS.md, AGENTS.md and DECISIONS.md, and the plan, progress and report of one job go in their own folder under pm/runs/, named with the date as YYYY-MM-DD and a short name. What the owner says is the source of truth: when a message changes direction, adds a wish or settles a question, update both files in the same turn, and tick an item when it is done. Telling you about the project, or what to do first, counts: record each thing to do as a line starting - [ ] in the order the owner wants, and writing it down is not building it. If STATUS.md has no checklist items yet, make the list from what is in the project folder and what the owner has said. Keep a short section in STATUS.md headed What you can do now, above the checklist, saying in plain words what works today. Dates are day only. If a message completely reverses an earlier decision, ask once and change nothing until the owner answers. Work only on what the message asks for, not the whole checklist, unless it asks for that. If the message is only talk or a question, answer it and build nothing. Choices with pictures or sounds go in a new folder pm/options/YYYY-MM-DD-short-name/ with the files and an OPTIONS.md: a heading line starting with # and the question, then one numbered line for each choice giving its file name and one plain sentence. Then stop and wait for the pick. The app shows those choices with their pictures or sounds under your answer, so do not list them again under [[CHOICES]]. Never create files in pm/inbox, which is only for the messages and answers the app saves. When asked for sound options or sounds for something, use the Roblox Studio connection to search the Creator Store for audio sound effects, searching first with the exact words the owner gave for what the sound is, put 5 in a SoundOptions folder under SoundService as Option1 to Option5, copy their files into the choices folder if Roblox allows it, and stop for the pick.";
 /// Asks Claude for a simple and a technical version of each answer. The page
 /// splits on the two markers. Kept to one line with no quotes or shell symbols,
 /// so it passes safely as a command argument on Windows.
@@ -103,6 +104,8 @@ const DETACHED_FLAGS: u32 = 0x0800_0000 | 0x0000_0200;
 pub struct ReplyStatus {
     pub running: bool,
     pub error: Option<String>,
+    /// Set for a message that was added to another message's send.
+    pub added: Option<Added>,
 }
 
 /// What one send used, as reported by Claude. Missing values stay `None`.
@@ -251,15 +254,6 @@ pub enum Art {
     Lovable,
     /// Testing: a stand-in server from this settings file, and nothing else.
     StandIn(PathBuf),
-}
-
-/// Why a Generate send waits: in a copy, its pictures could be lost in a clash
-/// after they were paid for.
-pub const BUSY_FOR_ART: &str = "Wait for the running sends to finish, then press Generate.";
-
-/// True while any send of this project is running.
-pub fn is_busy(folder: &Path) -> bool {
-    !running_jobs(folder).is_empty()
 }
 
 /// The tools a send does not get.
@@ -420,10 +414,26 @@ pub fn list_jobs(folder: &Path) -> Vec<JobView> {
 /// The page's status for each message: the newest send's state.
 pub fn statuses(folder: &Path) -> HashMap<String, ReplyStatus> {
     let mut found = HashMap::new();
-    for job in read_jobs(folder) {
+    let jobs = read_jobs(folder);
+    for job in &jobs {
         found
             .entry(job.message.clone())
-            .or_insert_with(|| status_of(&job));
+            .or_insert_with(|| status_of(job));
+    }
+    // A message with no send of its own may have been added to another's.
+    for job in &jobs {
+        let running = job.state == JobState::Running;
+        for (message, ending) in pm_add::entries(&job_dir(folder, &job.id)) {
+            if let Some(state) = pm_add::state(&ending, running) {
+                found.entry(message).or_insert_with(|| ReplyStatus {
+                    added: Some(Added {
+                        to: job.message.clone(),
+                        state,
+                    }),
+                    ..ReplyStatus::default()
+                });
+            }
+        }
     }
     found
 }
@@ -433,14 +443,17 @@ fn status_of(job: &Job) -> ReplyStatus {
         JobState::Running => ReplyStatus {
             running: true,
             error: None,
+            added: None,
         },
         JobState::Failed => ReplyStatus {
             running: false,
             error: job.error.clone(),
+            added: None,
         },
         JobState::Stopped => ReplyStatus {
             running: false,
             error: Some("Stopped by you.".into()),
+            added: None,
         },
         JobState::Done => ReplyStatus::default(),
     }
@@ -457,6 +470,126 @@ pub async fn idle_guard(folder: &Path) -> Result<tokio::sync::MutexGuard<'static
         ));
     }
     Ok(guard)
+}
+
+/// Lets a send take messages while it runs. Without Node.js it cannot, and
+/// added messages simply wait for it to finish.
+async fn add_hook(dir: &Path, args: &mut Vec<String>) {
+    let Some(node) = utils::shell::resolve_executable_path("node").await else {
+        return;
+    };
+    if let Err(error) = pm_add::give_hook(dir, &node, args) {
+        tracing::warn!("A send cannot take added messages: {error}");
+    }
+}
+
+/// Adds a saved message to the send already running, instead of starting
+/// another. `false` when nothing is running, so it should be sent as usual.
+pub async fn add_to_running(
+    folder: &Path,
+    message: &str,
+    body: &str,
+    how: &pm_add::Later,
+) -> Result<bool, ApiError> {
+    let _guard = START.lock().await;
+    let running = running_jobs(folder);
+    if running.iter().any(|job| job.message == message) {
+        return Err(ApiError::Conflict(
+            "This message is already being answered.".into(),
+        ));
+    }
+    // The send in the project's own folder is the one with the project's tools.
+    let Some(job) = running
+        .iter()
+        .find(|job| job.tree.is_none() && !job.waiting)
+        .or_else(|| running.first())
+    else {
+        return Ok(false);
+    };
+    let dir = job_dir(folder, &job.id);
+    // What a send may do is fixed when it starts, so anything needing more (or
+    // less) waits and gets its own.
+    let fits = !how.art && how.plan == job.plan && !job.waiting && dir.join("add").is_dir();
+    if fits {
+        let text = format!(
+            "{body}\n\n(Paths that start with pm/ are in {}.)",
+            folder.display()
+        );
+        pm_add::now(&dir, message, &text).map_err(io_error)?;
+    } else {
+        pm_add::later(&dir, message, how).map_err(io_error)?;
+    }
+    // The added work gets its own time on top of what has passed.
+    let began = job.resumed_at.unwrap_or(job.started);
+    let passed = (Utc::now() - began).num_minutes().max(0);
+    let mut longer = job.clone();
+    longer.minutes = job
+        .minutes
+        .max((passed as u32).saturating_add(how.minutes))
+        .min(MAX_MINUTES);
+    write_job(folder, &longer).map_err(io_error)?;
+    Ok(true)
+}
+
+/// Sends on what a finished send never read: the oldest as a new send, and the
+/// rest along with it.
+async fn send_unread(pool: &SqlitePool, project_id: Uuid, folder: &Path, job: &Job) {
+    let dir = job_dir(folder, &job.id);
+    let mut unread = pm_add::entries(&dir)
+        .into_iter()
+        .filter(|(_, ending)| ending == "now" || ending == "later");
+    let Some((message, ending)) = unread.next() else {
+        return;
+    };
+    let like = pm_add::Later {
+        plan: job.plan,
+        minutes: job.minutes,
+        art: false,
+        note: true,
+    };
+    let how = pm_add::take(&dir, &message, &ending, &like);
+    let sent = async {
+        let raw =
+            fs::read_to_string(folder.join("pm").join("inbox").join(&message)).map_err(io_error)?;
+        // Without the header that holds the time it was saved.
+        let body = raw
+            .replace("\r\n", "\n")
+            .split_once("\n---\n")
+            .map_or(raw.clone(), |(_, rest)| rest.trim().to_string());
+        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+        let (art, note) = match how.art {
+            true => {
+                let (art, note) = pm_images::for_inbox(&today, &body)?;
+                (art, if how.note { note } else { String::new() })
+            }
+            false => (Art::Off, String::new()),
+        };
+        start(
+            pool,
+            project_id,
+            folder,
+            &message,
+            &(body + &note),
+            how.plan,
+            how.minutes,
+            art,
+        )
+        .await
+    };
+    if let Err(error) = sent.await {
+        tracing::warn!("An added message could not be sent: {error}");
+        pm_add::failed(&dir, &message);
+        return;
+    }
+    let Some(next) = running_jobs(folder)
+        .into_iter()
+        .find(|next| next.message == message)
+    else {
+        return;
+    };
+    for (message, ending) in unread {
+        pm_add::carry(&dir, &job_dir(folder, &next.id), &message, &ending);
+    }
 }
 
 /// Starts a send in the background. One that overlaps another gets its own
@@ -480,9 +613,6 @@ pub async fn start(
     // Only one send at a time works in the project's folder, and it continues
     // the project's session: one session cannot serve two runs at once.
     let folder_busy = running.iter().any(|job| job.tree.is_none());
-    if art != Art::Off && !running.is_empty() {
-        return Err(ApiError::BadRequest(BUSY_FOR_ART.to_string()));
-    }
     let existing = PmProject::session_id(pool, project_id).await?;
     let resumed = existing.is_some() && !folder_busy;
     let session_id = match (resumed, existing) {
@@ -509,6 +639,7 @@ pub async fn start(
     let rules = pm_rules::enforcement(project_id, folder, &id, body).await?;
     let (program, mut args) = claude_command(&session, plan, &art).await?;
     args.extend(rules.args.clone());
+    add_hook(&dir, &mut args).await;
 
     let (tree, base) = if folder_busy && pm_worktree::usable(folder) {
         let tree = pm_worktree::path_for(&id);
@@ -975,6 +1106,7 @@ async fn finish_if_over(pool: &SqlitePool, project_id: Uuid, folder: &Path, job:
     latest.pid = None;
     latest.finished = Some(Utc::now());
     let _ = write_job(folder, &latest);
+    send_unread(pool, project_id, folder, &latest).await;
 }
 
 /// Combines a finished worktree send into the project. `Ok(false)` means it is
@@ -1061,6 +1193,7 @@ async fn finish_tree(
         .await
         .map_err(|e| e.to_string())?;
     args.extend(rules.args);
+    add_hook(&dir, &mut args).await;
     let pid = spawn_detached(&program, &args, &rules.env, tree, &dir).map_err(|e| e.to_string())?;
 
     let mut next = job.clone();

@@ -20,7 +20,7 @@ use utils::response::ApiResponse;
 use uuid::Uuid;
 
 use super::{
-    pm_attach, pm_images, pm_options,
+    pm_add, pm_attach, pm_images, pm_options,
     pm_reply::{
         self, JobView, REPLY_MARK, ReplyStatus, RunUsage, changed_from_header, usage_from_header,
     },
@@ -223,6 +223,9 @@ pub struct SendOptions {
     /// The owner ticked "Let this message use Lovable" before pressing Send.
     #[serde(default)]
     pub art: bool,
+    /// Run beside what is running, rather than adding to it (the default).
+    #[serde(default)]
+    pub new_agent: bool,
 }
 
 /// Sends one saved message to Claude Code in the project's folder. Returns at
@@ -251,6 +254,19 @@ pub async fn send_to_claude(
     let today = Local::now().format("%Y-%m-%d").to_string();
     scaffold_project(&folder, &project.name, &today)
         .map_err(|e| ApiError::BadRequest(format!("Could not create the project files: {e}")))?;
+    let minutes = options.minutes.unwrap_or(pm_reply::DEFAULT_MINUTES);
+    let how = pm_add::Later {
+        plan: options.plan,
+        minutes,
+        art: options.art && !options.plan,
+        note: true,
+    };
+    if !options.new_agent && pm_reply::add_to_running(&folder, &filename, &body, &how).await? {
+        let status = pm_reply::statuses(&folder)
+            .remove(&filename)
+            .unwrap_or_default();
+        return Ok(ResponseJson(ApiResponse::success(status)));
+    }
     // Plan mode never spends, whatever the page asked.
     let (art, note) = if options.art && !options.plan {
         pm_images::for_inbox(&today, &body)?
@@ -264,7 +280,7 @@ pub async fn send_to_claude(
         &filename,
         &(body + &note),
         options.plan,
-        options.minutes.unwrap_or(pm_reply::DEFAULT_MINUTES),
+        minutes,
         art,
     )
     .await?;

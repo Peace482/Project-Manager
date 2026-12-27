@@ -39,6 +39,8 @@ fn generate_types_content() -> String {
         server::routes::pm::StatusView::decl(),
         server::routes::pm_transcribe::Transcript::decl(),
         server::routes::pm_reply::ReplyStatus::decl(),
+        server::routes::pm_add::AddState::decl(),
+        server::routes::pm_add::Added::decl(),
         server::routes::pm_reply::RunUsage::decl(),
         server::routes::pm_reply::JobView::decl(),
         server::routes::pm_reply::JobState::decl(),

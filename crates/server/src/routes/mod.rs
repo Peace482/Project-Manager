@@ -21,6 +21,7 @@ pub mod host_relay;
 pub mod oauth;
 pub mod organizations;
 pub mod pm;
+pub mod pm_add;
 pub mod pm_attach;
 pub mod pm_images;
 pub mod pm_options;
