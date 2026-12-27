@@ -96,8 +96,9 @@ vibe-kanban-cloud/
 Caddyfile
 Caddyfile.dev
 
-# start-app.ps1 records the windows it started here
+# start-app.ps1 records what it started here, and writes its output to logs/
 .app-pids.txt
+logs/
 
 # Local inbox messages, databases and credentials
 **/pm/inbox/

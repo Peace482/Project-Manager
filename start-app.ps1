@@ -1,78 +1,103 @@
 # start-app.ps1
-# Starts the Project Manager backend (port 3001) and frontend (port 3000) in
-# two minimized windows, waits for both, then opens /pm in the browser.
+# Starts the Project Manager backend and frontend with no windows, waits until
+# both really answer, then opens the app once. If it is already running it is
+# only opened. Output goes to the logs folder.
 # Run it with:
 #   powershell -ExecutionPolicy Bypass -File "<repo folder>\start-app.ps1"
+param(
+    [int]$BackendPort = 3001,
+    [int]$FrontendPort = 3000,
+    [int]$TimeoutMinutes = 20,
+    # Start without opening the browser (used at login).
+    [switch]$NoBrowser,
+    # Show messages in a box, for when there is no window (the shortcut).
+    [switch]$Notify
+)
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'scripts\app-common.ps1')
+$page = "http://localhost:$FrontendPort/pm"
 
-$root          = $PSScriptRoot
-$pidFile       = Join-Path $root '.app-pids.txt'
-$frontendUrl   = 'http://localhost:3000/'
-$backendHealth = 'http://127.0.0.1:3001/api/health'
-$pageUrl       = 'http://localhost:3000/pm'
-$waitLimit     = New-TimeSpan -Minutes 10
-
-function Test-Url([string]$url) {
-    try {
-        Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 3 | Out-Null
-        return $true
-    } catch {
-        return $false
-    }
+function Stop-WithMessage([string]$text) {
+    Write-Host $text -ForegroundColor Red
+    New-Item -ItemType Directory -Force $LogDir | Out-Null
+    Add-Content -LiteralPath (Join-Path $LogDir 'start.log') -Value "$(Get-Date -Format s)  $text"
+    if ($Notify) { Show-Note $text }
+    exit 1
 }
 
-# Commands run in a hidden-ish PowerShell window. The command is passed encoded,
-# so the spaces in the repo path and the quotes inside the commands are safe.
-$quotedRoot = $root -replace "'", "''"
-$envSetup = "Set-Location -LiteralPath '$quotedRoot'; " +
-    "`$env:LIBCLANG_PATH = 'C:\Program Files\LLVM\bin'; " +
-    "`$env:BACKEND_PORT = '3001'; " +
-    "`$env:PREVIEW_PROXY_PORT = '3002'; " +
-    "`$env:VK_ALLOWED_ORIGINS = 'http://localhost:3000'; " +
-    "`$env:DISABLE_WORKTREE_CLEANUP = '1'; "
-$backendCommand  = $envSetup + 'cargo watch -w crates -x "run --bin server"'
-$frontendCommand = $envSetup + 'pnpm --filter @vibe/local-web exec vite --port 3000'
-
-function Start-Hidden([string]$command) {
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
-    return Start-Process -FilePath 'powershell.exe' -WindowStyle Minimized -PassThru `
-        -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encoded)
+function Open-App {
+    if (-not $NoBrowser) { Start-Process $page }
 }
 
-if (Test-Url $frontendUrl) {
-    Write-Host 'The app is already running on port 3000. Not starting another copy.'
-    Start-Process $pageUrl
+# Only one start at a time, so two clicks never start or open it twice.
+$name = 'Local\ProjectManagerStart-' + ("$AppRoot|$BackendPort|$FrontendPort".ToLower() -replace '[\\:|]', '_')
+$mutex = New-Object Threading.Mutex($false, $name)
+try { $mine = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $mine = $true }
+if (-not $mine) {
+    Write-Host 'The app is already starting. It will open by itself.'
+    if ($Notify) { Show-Note 'The app is already starting. It will open by itself.' 5 }
     exit 0
 }
 
-$started = @()
-
-if (Test-Url $backendHealth) {
-    Write-Host 'The backend is already running on port 3001. Not starting another copy.'
-} else {
-    $backend = Start-Hidden $backendCommand
-    $started += $backend.Id
-    Write-Host "Started backend window (process $($backend.Id))."
-}
-
-$frontend = Start-Hidden $frontendCommand
-$started += $frontend.Id
-Write-Host "Started frontend window (process $($frontend.Id))."
-
-# Record only the windows this run started, so stop-app.ps1 can stop them later.
-Set-Content -LiteralPath $pidFile -Value ($started -join "`r`n") -Encoding ASCII
-
-Write-Host 'Waiting for the page and the server (gives up after 10 minutes)...'
-$deadline = (Get-Date).Add($waitLimit)
-while (-not ((Test-Url $frontendUrl) -and (Test-Url $backendHealth))) {
-    if ((Get-Date) -gt $deadline) {
-        Write-Host 'Gave up after 10 minutes: the page or the server did not answer.' -ForegroundColor Red
-        Write-Host 'Check the minimized windows for errors. Run stop-app.ps1 to stop what was started.' -ForegroundColor Red
-        exit 1
+try {
+    $need = @()
+    foreach ($part in 'backend', 'frontend') {
+        $port = if ($part -eq 'backend') { $BackendPort } else { $FrontendPort }
+        $answers = if ($part -eq 'backend') { Test-Backend $port } else { Test-Frontend $port }
+        $window = Get-Launcher $part $BackendPort $FrontendPort
+        $owner = Get-PortOwner $port
+        # Something answering is only the app if it is ours.
+        if ($owner -and -not $window -and -not (Get-Leftover $part $port)) {
+            Stop-WithMessage "Port $port is used by another program ($($owner.Name)), so the app was not started."
+        }
+        if ($answers) { continue }
+        # Its window is there but it is not ready yet (still building): wait.
+        if ($window) { continue }
+        # Ours, but not answering and with no window: clear it away first.
+        if ($owner) { Stop-AppPart $part $BackendPort $FrontendPort }
+        $need += $part
     }
-    Start-Sleep -Seconds 2
-}
 
-Write-Host "The app is up. Opening $pageUrl"
-Start-Process $pageUrl
+    if (-not $need -and (Test-Backend $BackendPort) -and (Test-Frontend $FrontendPort)) {
+        Write-Host "The app is already running. Opening $page"
+        Open-App
+        exit 0
+    }
+
+    foreach ($part in $need) {
+        Start-AppPart $part $BackendPort $FrontendPort
+        Write-Host "Started the $part. Output: $LogDir\$part.log"
+    }
+    Start-Sleep -Seconds 3
+    Save-PidFile $BackendPort $FrontendPort
+    # At sign-in (-NoBrowser) only a failure is worth a box.
+    if ($Notify -and $need -and -not $NoBrowser) {
+        Show-Note 'Starting. The app opens by itself when it is ready, which can take a few minutes.' 5
+    }
+
+    Write-Host "Waiting for the server and the page (gives up after $TimeoutMinutes minutes)..."
+    $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
+    while ($true) {
+        $backend = Test-Backend $BackendPort
+        $frontend = Test-Frontend $FrontendPort
+        if ($backend -and $frontend) { break }
+        $gone = @(
+            if (-not $backend -and -not (Get-Launcher 'backend' $BackendPort $FrontendPort)) { 'backend' }
+            if (-not $frontend -and -not (Get-Launcher 'frontend' $BackendPort $FrontendPort)) { 'frontend' }
+        )
+        if ($gone) {
+            Stop-WithMessage "The $($gone -join ' and ') stopped while starting. Look at the log files in $LogDir ($($gone[0]).log)."
+        }
+        if ((Get-Date) -gt $deadline) {
+            $late = if (-not $backend) { 'server' } else { 'page' }
+            Stop-WithMessage "Gave up after $TimeoutMinutes minutes: the $late did not answer. Look at backend.log and frontend.log in $LogDir. It may still be building; run start-app.ps1 again to keep waiting."
+        }
+        Start-Sleep -Seconds 2
+    }
+
+    Write-Host "The app is up: $page"
+    Open-App
+} finally {
+    $mutex.ReleaseMutex()
+}

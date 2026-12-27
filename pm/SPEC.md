@@ -116,6 +116,13 @@ While a send runs, every input shows "Add to the running work" (the default) or 
 - Phone access.
 - Copilot Student as an agent.
 
+### Starting and stopping (changed 2026-12-26)
+- `start-app.ps1` starts both parts with no windows (`conhost --headless`), writing to `logs/backend.log` and `logs/frontend.log` (the last run is kept as `.previous.log`). It waits until the server answers `/api/health` and the page loads, then opens `/pm` once in the default browser. Already running: it only opens. A second start while one is waiting does nothing. After 20 minutes it gives up and names the log files.
+- A process counts as the app's only when its command line or program path belongs to this folder. `.app-pids.txt` is a note; nothing trusts it, so an old one after a reboot is harmless.
+- `stop-app.ps1` stops both, including ones the old start script opened. `restart-server.ps1` restarts only the backend. Sends that are running carry on.
+- `install-autostart.ps1` / `remove-autostart.ps1` add or remove a Startup folder shortcut. Off by default. At sign-in the browser is not opened.
+- All take `-BackendPort` and `-FrontendPort`, which is how a second copy can be tried.
+
 ### Cleanup
 - The start script waits for the backend before opening the page.
 - "Project Manager Cloud" wording, an About credit spot, leftover old icons, a transparent-background P.
@@ -181,6 +188,8 @@ While a send runs, every input shows "Add to the running work" (the default) or 
 
 - **2026-12-26:** A message sent while work is running is added to that work by default, read between two steps, as Claude.ai does. "New agent" stays as a choice (up to 4). This goes for every input, and every new one.
 - **2026-12-26:** Sounds must show their true length at once.
+
+- **2026-12-26:** The app starts with no terminal windows. Starting at sign-in is possible but off unless the owner turns it on.
 
 ## Not yet decided
 - Which worker comes second. It depends on the paid plans the owner has.

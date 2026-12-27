@@ -10,6 +10,7 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - Pick between pictures, sounds or 3D screenshots right inside Claude's answer, or write your own.
 - Talk, paste or add files in every message box.
 - Send more while Claude is working: it is added to that work, or starts a new agent if you pick that.
+- Start the app with no terminal windows, and have it start when you sign in if you choose.
 - Open Game development for Sound options and Generate image, or ask for either in the inbox (pictures not yet tried with the real Lovable).
 - Ask Claude on the phone what is going on: PersonalOS keeps a current record.
 
@@ -55,6 +56,8 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 
 - [x] Send while work runs: add to it by default, or start a new agent, on every input (2026-12-26)
 - [x] An added sound file shows its full length at once (2026-12-26)
+- [x] The app starts and stops cleanly after a reboot, with no terminal windows; restart and start-at-sign-in scripts (2026-12-26; tried on a second copy)
+- [ ] Switch my running app over to the new start script
 
 ### Changes asked for on 2026-12-25
 - [x] Tidy never touches the checklist (2026-12-25)
