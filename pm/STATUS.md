@@ -2,12 +2,27 @@
 Goal: a personal app where I keep a list of projects, talk to each one, and Claude Code does the work in the project's folder, so I never copy and paste between chats and tools.
 
 ## What you can do now
-- Keep a list of projects and send each one messages by typing, talking, pasting or adding files.
-- Claude does the work in the project's folder, and you can add more while it works.
-- Answer Claude by clicking choices, including pictures and sounds, or write your own.
-- See each project's progress, what is next and what is planned for later.
-- Ask for game sounds or pictures, set rules for a project, and make a summary to share.
-- Open the app from the taskbar, even right after turning the computer on.
+Project Manager keeps all your projects in one place. You tell a project what you want, Claude does the work in that project's folder, and you see what happened and what is left.
+
+### Features
+- Projects page: add a project by choosing its folder, see how far each one is, or remove one from the list.
+- Inbox: write what you want done and press Send. Claude gets it and does the work.
+- Microphone: talk instead of typing. Your words appear in the box.
+- Add files: attach pictures, sounds or documents to a message. You can also paste pictures.
+- Build and Plan: Build does the work. Plan only updates the plan, and changes nothing else.
+- Time limit: choose how long Claude may work, from 10 minutes to overnight.
+- Add to running work or New agent: while Claude is working, either give the new message to that work, or start a second worker beside it.
+- Sends: shows what is running and what just finished. You can stop one there.
+- Answers: each has a simple and a technical version. Choices appear as buttons, and you can always write your own.
+- New conversation: makes Claude start fresh, for when you move on to something new.
+- Rules: write in plain words what Claude must never do in this project.
+- Tidy: moves old work notes into an archive folder. Nothing is deleted, and the checklist is not touched.
+- Handoff: writes a summary of the project that you can paste into another chat, and opens the folder.
+- Game development: opens the two tools for games, Sound options and Generate image.
+- Sound options: say what a sound is for, get five from Roblox Studio, play them and pick one.
+- Generate image: describe a picture and add examples. Lovable draws a few and you pick one. This spends Lovable credits.
+- Status panel: shows what the project can do, what is next, what is planned for later and what is done.
+- Sound when done: pick a sound that plays when Claude finishes.
 
 ## Next, in this order
 - [ ] Tell you when Claude's limit is reached, and when it comes back
@@ -21,6 +36,7 @@ Goal: a personal app where I keep a list of projects, talk to each one, and Clau
 - Use Lovable as a worker for website projects
 
 ## Done
+- [x] The status panel is all drop-downs, with a list of features you can click to learn about (2026-12-30)
 - [x] Clicking the taskbar icon starts the app and opens it (2026-12-30)
 - [x] The status panel shows what you can do, what is next, later plans and what is done (2026-12-30)
 - [x] Words you have typed stay when you leave a page and come back (2026-12-30)

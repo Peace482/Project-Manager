@@ -494,7 +494,7 @@ fn decisions_template(name: &str) -> String {
 
 fn status_template(name: &str) -> String {
     format!(
-        "# {name}: Status\n\n## What you can do now\nNothing recorded yet.\n\n## Next, in this order\n\n## Later\n\n## Done\n"
+        "# {name}: Status\n\n## What you can do now\nNothing recorded yet.\n\n### Features\n\n## Next, in this order\n\n## Later\n\n## Done\n"
     )
 }
 

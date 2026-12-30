@@ -197,5 +197,7 @@ While a send runs, every input shows "Add to the running work" (the default) or 
 - **2026-12-30:** The status panel shows: What you can do now (short), Next steps, Later, and Done. Lines are plain words; dates stay in the file but are not shown. Big future plans go under Later and are not counted in the percent.
 - **2026-12-30:** Anything half written stays when a page is left and opened again.
 
+- **2026-12-30:** Every part of the status panel is a drop-down (replaces the always-open parts). "What you can do now" explains the project and lists its features as buttons; nothing to act on goes there. Actionable things are only in Next steps. Every project keeps this up by itself.
+
 ## Not yet decided
 - Which worker comes second. It depends on the paid plans the owner has.
