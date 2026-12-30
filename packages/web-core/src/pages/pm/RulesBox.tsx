@@ -4,6 +4,7 @@ import { ShieldCheckIcon } from '@phosphor-icons/react';
 import { PrimaryButton } from '@vibe/ui/components/PrimaryButton';
 import { pmApi } from '@/shared/lib/api';
 import { ERROR_TEXT } from './colors';
+import { useDraft } from './drafts';
 import { appendSpoken } from './voice-audio';
 import { VoiceButton } from './VoiceButton';
 
@@ -22,7 +23,7 @@ export function RulesBox({ projectId }: { projectId: string }) {
   });
   const [open, setOpen] = useState(false);
   // What is being typed; `null` until it differs from what is saved.
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useDraft<string | null>(`${projectId}:rules`, null);
   const [preset, setPreset] = useState<boolean | null>(null);
   const text = draft ?? saved?.text ?? '';
   const shared = preset ?? saved?.shared_repo ?? false;

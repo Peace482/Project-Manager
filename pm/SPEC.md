@@ -194,5 +194,8 @@ While a send runs, every input shows "Add to the running work" (the default) or 
 
 - **2026-12-30:** The taskbar icon must start the app by itself; no PowerShell window should ever be needed.
 
+- **2026-12-30:** The status panel shows: What you can do now (short), Next steps, Later, and Done. Lines are plain words; dates stay in the file but are not shown. Big future plans go under Later and are not counted in the percent.
+- **2026-12-30:** Anything half written stays when a page is left and opened again.
+
 ## Not yet decided
 - Which worker comes second. It depends on the paid plans the owner has.

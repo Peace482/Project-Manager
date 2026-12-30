@@ -20,6 +20,7 @@ import type { OptionSet } from 'shared/types';
 import { MediaChoice } from './MediaChoice';
 import { optionsKey, setsByReply } from './option-pick';
 import { LovableTick } from './LovableTick';
+import { NO_FILES, useDraft } from './drafts';
 import { MAX_SENDS, RunningSends, useRoute } from './route';
 import { addedNote } from './added-note';
 import { SoundOptions } from './SoundOptions';
@@ -130,11 +131,10 @@ function ProjectPage({
 }) {
   const { projectId } = useParams({ strict: false });
   const queryClient = useQueryClient();
-  const [text, setText] = useState('');
+  // Half-written words are kept per project, even after leaving the page.
+  const [text, setText] = useDraft(`${projectId}:inbox`, '');
   // Files added to the message being written, shown under the box.
-  const [attached, setAttached] = useState<string[]>([]);
-  // They belong to one project, so they do not follow to another.
-  useEffect(() => setAttached([]), [projectId]);
+  const [attached, setAttached] = useDraft(`${projectId}:files`, NO_FILES);
   // Build (the default) can change anything. Plan can change only pm/ files.
   const [planMode, setPlanMode] = useState(false);
   const [minutes, setMinutes] = useTimeLimit();

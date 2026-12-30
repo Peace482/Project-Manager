@@ -17,6 +17,7 @@ import { asksForPicture, mentionsPicture } from './asks-for-picture';
 import { withAttached } from './attached';
 import { LovableTick } from './LovableTick';
 import { MessageBox } from './MessageBox';
+import { NO_FILES, useDraft } from './drafts';
 import { useRoute } from './route';
 
 type Props = {
@@ -87,11 +88,18 @@ function ChoiceCard({
   onSend,
   projectId,
 }: Omit<Props, 'choices'> & { choice: Choice }) {
-  const [refusing, setRefusing] = useState(false);
+  const [refusing, setRefusing] = useDraft(
+    `${projectId}:choice:${replyFilename}:${choice.question}:no`,
+    false
+  );
   // An option's position, or 'own' for the blank one.
-  const [picked, setPicked] = useState<number | 'own' | null>(null);
-  const [note, setNote] = useState('');
-  const [files, setFiles] = useState<string[]>([]);
+  const draft = `${projectId}:choice:${replyFilename}:${choice.question}`;
+  const [picked, setPicked] = useDraft<number | 'own' | null>(
+    `${draft}:picked`,
+    null
+  );
+  const [note, setNote] = useDraft(`${draft}:note`, '');
+  const [files, setFiles] = useDraft(`${draft}:files`, NO_FILES);
   const [art, setArt] = useState<boolean | null>(null);
   const route = useRoute();
   const [error, setError] = useState<string | null>(null);

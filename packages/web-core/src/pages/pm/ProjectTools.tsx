@@ -9,6 +9,7 @@ import {
 import { PrimaryButton } from '@vibe/ui/components/PrimaryButton';
 import { pmApi } from '@/shared/lib/api';
 import { ERROR_TEXT } from './colors';
+import { useDraft } from './drafts';
 
 /**
  * Tidy puts job files away; Handoff writes one file to share. The game
@@ -22,7 +23,7 @@ export function ProjectTools({
   /** The game development tools. */
   children: ReactNode;
 }) {
-  const [game, setGame] = useState(false);
+  const [game, setGame] = useDraft(`${projectId}:game-open`, false);
   const queryClient = useQueryClient();
   const [message, setMessage] = useState<string[]>([]);
 

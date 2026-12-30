@@ -4,6 +4,7 @@ import { PrimaryButton } from '@vibe/ui/components/PrimaryButton';
 import type { OptionSet } from 'shared/types';
 import { pmApi } from '@/shared/lib/api';
 import { asksForChange } from './asks-for-picture';
+import { NO_FILES, useDraft } from './drafts';
 import { withAttached } from './attached';
 import { ERROR_TEXT } from './colors';
 import { LovableTick } from './LovableTick';
@@ -43,9 +44,13 @@ export function MediaChoice({
 }) {
   const queryClient = useQueryClient();
   // An option's number, or 'own' for the blank one.
-  const [picked, setPicked] = useState<number | 'own' | null>(null);
-  const [note, setNote] = useState('');
-  const [files, setFiles] = useState<string[]>([]);
+  const draft = `${projectId}:set:${replyFilename}:${set.folder}`;
+  const [picked, setPicked] = useDraft<number | 'own' | null>(
+    `${draft}:picked`,
+    null
+  );
+  const [note, setNote] = useDraft(`${draft}:note`, '');
+  const [files, setFiles] = useDraft(`${draft}:files`, NO_FILES);
   const [art, setArt] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);

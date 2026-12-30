@@ -494,7 +494,7 @@ fn decisions_template(name: &str) -> String {
 
 fn status_template(name: &str) -> String {
     format!(
-        "# {name}: Status\n\n## What you can do now\nNothing recorded yet.\n\n## Next, in this order\n"
+        "# {name}: Status\n\n## What you can do now\nNothing recorded yet.\n\n## Next, in this order\n\n## Later\n\n## Done\n"
     )
 }
 
@@ -512,11 +512,26 @@ pub struct StatusView {
     pub total: usize,
 }
 
-/// Counts the checklist boxes in a status file: (done, total).
+/// Counts the checklist boxes in a status file: (done, total). What is under a
+/// "Later" heading is planned for after the next steps, so it is not counted.
 pub fn status_counts(markdown: &str) -> (usize, usize) {
+    // The depth of the "Later" heading while under it, else 0.
+    let mut later = 0;
     markdown
         .lines()
         .map(str::trim_start)
+        .filter(|line| {
+            let depth = line.chars().take_while(|c| *c == '#').count();
+            if depth > 0 {
+                let title = line[depth..].trim().to_ascii_lowercase();
+                if title.starts_with("later") {
+                    later = depth;
+                } else if depth <= later {
+                    later = 0;
+                }
+            }
+            later == 0
+        })
         .fold((0, 0), |(done, total), line| {
             if line.starts_with("- [x]") || line.starts_with("- [X]") {
                 (done + 1, total + 1)
@@ -869,6 +884,12 @@ mod tests {
         assert!(new.path().join("pm/DECISIONS.md").is_file());
         let claude = fs::read_to_string(dir.path().join("CLAUDE.md")).unwrap();
         assert_eq!(claude, "@pm/AGENTS.md\n");
+    }
+
+    #[test]
+    fn later_plans_are_not_counted() {
+        let text = "## Next\r\n- [ ] a\r\n## Later\r\n- [ ] b\r\n### More\r\n- [x] c\r\n## Done\r\n- [x] d\r\n";
+        assert_eq!(status_counts(text), (1, 2));
     }
 
     #[test]

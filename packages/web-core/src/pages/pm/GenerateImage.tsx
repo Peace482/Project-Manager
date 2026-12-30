@@ -5,6 +5,7 @@ import type { GeneratePlan } from 'shared/types';
 import { pmApi } from '@/shared/lib/api';
 import { ERROR_TEXT } from './colors';
 import { AttachedFiles } from './AttachedFiles';
+import { NO_FILES, useDraft } from './drafts';
 import { planLines } from './generate-plan';
 import { PictureBox } from './PictureBox';
 import { useRoute } from './route';
@@ -23,13 +24,13 @@ export function GenerateImage({
   onStarted: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useDraft(`${projectId}:image-open`, false);
   const route = useRoute();
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useDraft(`${projectId}:image`, '');
   const [plan, setPlan] = useState<GeneratePlan | null>(null);
   // Pictures of what is already made, and of what is wanted.
-  const [have, setHave] = useState<string[]>([]);
-  const [want, setWant] = useState<string[]>([]);
+  const [have, setHave] = useDraft(`${projectId}:image-have`, NO_FILES);
+  const [want, setWant] = useDraft(`${projectId}:image-want`, NO_FILES);
   const empty = !description.trim() && have.length + want.length === 0;
 
   const add = useMutation({

@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { PrimaryButton } from '@vibe/ui/components/PrimaryButton';
 import { withAttached } from './attached';
+import { NO_FILES, useDraft } from './drafts';
 import { MessageBox } from './MessageBox';
 import { useRoute } from './route';
 import { searchWords, soundMessage } from './sound-options';
@@ -19,9 +19,9 @@ export function SoundOptions({
     newAgent?: boolean
   ) => Promise<unknown>;
 }) {
-  const [open, setOpen] = useState(false);
-  const [purpose, setPurpose] = useState('');
-  const [files, setFiles] = useState<string[]>([]);
+  const [open, setOpen] = useDraft(`${projectId}:sound-open`, false);
+  const [purpose, setPurpose] = useDraft(`${projectId}:sound`, '');
+  const [files, setFiles] = useDraft(`${projectId}:sound-files`, NO_FILES);
   const route = useRoute();
 
   const ask = async () => {
