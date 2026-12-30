@@ -1138,9 +1138,10 @@ export const pmApi = {
     plan: boolean,
     minutes: number,
     art = false,
-    newAgent = false
+    newAgent = false,
+    now = false
   ): Promise<ReplyStatus> => {
-    const query = `?plan=${plan}&minutes=${minutes}&art=${art}&new_agent=${newAgent}`;
+    const query = `?plan=${plan}&minutes=${minutes}&art=${art}&new_agent=${newAgent}&now=${now}`;
     const response = await makeRequest(
       `/api/pm/projects/${projectId}/inbox/${encodeURIComponent(filename)}/send${query}`,
       { method: 'POST' }

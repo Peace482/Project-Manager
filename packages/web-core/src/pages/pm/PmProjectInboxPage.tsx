@@ -52,6 +52,8 @@ type SendRequest = {
   art?: boolean;
   /** Start another agent instead of adding to the running work. */
   newAgent?: boolean;
+  /** Stop the current step of the running work so it reads this at once. */
+  now?: boolean;
 };
 /** How often the page checks while a send is running. */
 const RUNNING_POLL_MS = 2000;
@@ -226,6 +228,7 @@ function ProjectPage({
       minutes,
       art,
       newAgent,
+      now,
     }: SendRequest) => {
       const saved = await pmApi.addInboxEntry(projectId!, { text: entryText });
       await pmApi.sendToClaude(
@@ -234,7 +237,8 @@ function ProjectPage({
         plan,
         minutes,
         art,
-        newAgent
+        newAgent,
+        now
       );
     },
     onSuccess: (_result, { text: entryText }) => {
@@ -335,6 +339,7 @@ function ProjectPage({
       minutes,
       art,
       newAgent: route.newAgent,
+      now: route.now,
     });
   };
 
@@ -376,13 +381,14 @@ function ProjectPage({
               projectId={projectId}
               key={`sounds-${projectId}`}
               disabled={sendBlocked}
-              onSend={(message, art, newAgent) =>
+              onSend={(message, art, newAgent, now) =>
                 sendMutation.mutateAsync({
                   text: message,
                   plan: false,
                   minutes,
                   art,
                   newAgent,
+                  now,
                 })
               }
             />
@@ -640,13 +646,14 @@ function ProjectPage({
                             replyFilename={reply.filename}
                             entryBodies={entries.map((saved) => saved.body)}
                             disabled={sendBlocked}
-                            onSend={(message, art, newAgent) =>
+                            onSend={(message, art, newAgent, now) =>
                               sendMutation.mutateAsync({
                                 text: message,
                                 plan: planMode,
                                 minutes,
                                 art: art && !planMode,
                                 newAgent,
+                                now,
                               })
                             }
                           />

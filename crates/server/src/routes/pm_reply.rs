@@ -171,6 +171,9 @@ pub struct Job {
     /// Claude is done, and the changes wait for the folder to be free.
     #[serde(default)]
     pub waiting: bool,
+    /// True when the send was given Lovable.
+    #[serde(default)]
+    pub art: bool,
 }
 
 /// Most times one send sorts out conflicts before giving up.
@@ -219,6 +222,14 @@ enum SessionArg {
 /// Holds while a send is being started or a new conversation is being set up,
 /// so the two cannot overlap.
 static START: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(|| tokio::sync::Mutex::new(()));
+
+/// Holds while a run is being finished or interrupted, so the watcher never
+/// takes a run that was cut off on purpose for a failed one. Taken before
+/// `START`, never after it.
+static RUNS: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(|| tokio::sync::Mutex::new(()));
+
+/// Put ahead of a message that could not wait.
+const TELL_NOTE: &str = "Note from the app: the owner pressed Tell it now, so your current step was stopped to give you this. Whatever that step was doing may be half done: check files and commands before going on. Then fit these words into the work, change the plan if they call for it, and carry on. Cover both the earlier work and this in your final answer, which must be complete on its own.";
 
 /// Tools a plan-mode send may use. Edits and writes are allowed only under
 /// pm/; there is no shell, so no code can run. Anything else is refused
@@ -485,12 +496,16 @@ async fn add_hook(dir: &Path, args: &mut Vec<String>) {
 
 /// Adds a saved message to the send already running, instead of starting
 /// another. `false` when nothing is running, so it should be sent as usual.
+/// With `tell` set, the run's current step is stopped so that it reads the
+/// message at once.
 pub async fn add_to_running(
     folder: &Path,
     message: &str,
     body: &str,
     how: &pm_add::Later,
+    tell: Option<Uuid>,
 ) -> Result<bool, ApiError> {
+    let _runs = RUNS.lock().await;
     let _guard = START.lock().await;
     let running = running_jobs(folder);
     if running.iter().any(|job| job.message == message) {
@@ -515,7 +530,15 @@ pub async fn add_to_running(
             "{body}\n\n(Paths that start with pm/ are in {}.)",
             folder.display()
         );
-        pm_add::now(&dir, message, &text).map_err(io_error)?;
+        match tell {
+            // A Lovable run would lose Lovable if restarted, so it reads the
+            // message between steps as usual.
+            Some(project_id) if !job.art && job.pid.is_some_and(|pid| pid_is_run(pid, &dir)) => {
+                interrupt(project_id, folder, job, message, &text, how.minutes).await?;
+                return Ok(true);
+            }
+            _ => pm_add::now(&dir, message, &text).map_err(io_error)?,
+        }
     } else {
         pm_add::later(&dir, message, how).map_err(io_error)?;
     }
@@ -529,6 +552,78 @@ pub async fn add_to_running(
         .min(MAX_MINUTES);
     write_job(folder, &longer).map_err(io_error)?;
     Ok(true)
+}
+
+/// True once Claude Code has saved a conversation that can be continued.
+fn session_saved(session_id: &str) -> bool {
+    let Some(home) = home_dir() else {
+        return false;
+    };
+    let name = format!("{session_id}.jsonl");
+    fs::read_dir(home.join(".claude").join("projects"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|project| project.path().join(&name).is_file())
+}
+
+/// Stops a run's current step and starts it again in the same conversation,
+/// with the new message.
+async fn interrupt(
+    project_id: Uuid,
+    folder: &Path,
+    job: &Job,
+    message: &str,
+    text: &str,
+    minutes: u32,
+) -> Result<(), ApiError> {
+    let dir = job_dir(folder, &job.id);
+    // Everything that can fail is done before the run is stopped.
+    let request = fs::read_to_string(dir.join("message.txt")).unwrap_or_default();
+    let request = format!("{request}\n\n{text}");
+    let rules = pm_rules::enforcement(project_id, folder, &job.id, &request).await?;
+    let began = job.resumed_at.unwrap_or(job.started);
+    let passed = (Utc::now() - began).num_minutes().max(0) as u32;
+    let left = job.minutes.saturating_sub(passed);
+    let minutes = left.max(minutes).clamp(1, MAX_MINUTES);
+    let saved = session_saved(&job.session_id);
+    let session = if saved {
+        SessionArg::Resume(job.session_id.clone())
+    } else {
+        SessionArg::New(job.session_id.clone())
+    };
+    let (program, mut args) = claude_command(&session, job.plan, &Art::Off).await?;
+    args.extend(rules.args);
+    add_hook(&dir, &mut args).await;
+
+    if let Some(pid) = job.pid {
+        kill_run(pid, &dir);
+    }
+    let limit = time_note(minutes, !job.plan && job.tree.is_none());
+    // Stopped before it saved anything, so it starts over with both.
+    let earlier = if saved {
+        String::new()
+    } else {
+        fs::read_to_string(dir.join("prompt.txt")).unwrap_or_default() + "\n\n"
+    };
+    let prompt = format!("{earlier}{limit}{TELL_NOTE}\n\n{text}");
+    fs::write(dir.join("prompt.txt"), prompt).map_err(io_error)?;
+    // Kept for any later run of this send, which has to know of both.
+    fs::write(dir.join("message.txt"), request).map_err(io_error)?;
+    let run_in = job.tree.as_deref().unwrap_or(folder);
+    let pid = spawn_detached(&program, &args, &rules.env, run_in, &dir)?;
+
+    // Stop may have been pressed meanwhile.
+    let Some(mut next) = running_jobs(folder).into_iter().find(|j| j.id == job.id) else {
+        kill_run(pid, &dir);
+        return Ok(());
+    };
+    next.pid = Some(pid);
+    next.minutes = minutes;
+    next.resumed_at = Some(Utc::now());
+    write_job(folder, &next).map_err(io_error)?;
+    pm_add::told(&dir, message, text).map_err(io_error)?;
+    Ok(())
 }
 
 /// Sends on what a finished send never read: the oldest as a new send, and the
@@ -606,6 +701,7 @@ pub async fn start(
     art: Art,
 ) -> Result<(), ApiError> {
     let minutes = minutes.clamp(1, MAX_MINUTES);
+    let uses_art = art != Art::Off;
     let _guard = START.lock().await;
     let running = running_jobs(folder);
     check_room(&running, message)?;
@@ -699,6 +795,7 @@ pub async fn start(
         minutes,
         finished: None,
         waiting: false,
+        art: uses_art,
     };
     write_job(folder, &job).map_err(io_error)?;
     tokio::spawn(write_label(dir, body.to_string()));
@@ -1034,7 +1131,11 @@ async fn check_all(pool: &SqlitePool) {
             continue;
         }
         for job in running_jobs(&folder) {
-            finish_if_over(pool, project.id, &folder, job).await;
+            let _runs = RUNS.lock().await;
+            // Read again: it may have been interrupted while waiting.
+            if let Some(job) = running_jobs(&folder).into_iter().find(|j| j.id == job.id) {
+                finish_if_over(pool, project.id, &folder, job).await;
+            }
         }
     }
 }
@@ -1656,6 +1757,7 @@ mod tests {
             minutes: DEFAULT_MINUTES,
             finished: None,
             waiting: false,
+            art: false,
         };
         fs::create_dir_all(job_dir(folder, &job.id)).unwrap();
         write_job(folder, &job).unwrap();
@@ -1869,6 +1971,7 @@ mod tests {
             minutes: DEFAULT_MINUTES,
             finished: None,
             waiting: false,
+            art: false,
         };
         let three: Vec<Job> = ["a.md", "b.md", "c.md"].iter().map(|m| job(m)).collect();
         assert!(check_room(&three, "d.md").is_ok());

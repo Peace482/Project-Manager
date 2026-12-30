@@ -29,7 +29,8 @@ type Props = {
   onSend: (
     message: string,
     art?: boolean,
-    newAgent?: boolean
+    newAgent?: boolean,
+    now?: boolean
   ) => Promise<unknown>;
   projectId: string;
 };
@@ -148,7 +149,8 @@ function ChoiceCard({
       await onSend(
         written ? withAttached(message, files) : message,
         written && useArt,
-        route.newAgent
+        route.newAgent,
+        route.now
       );
     } catch (err) {
       setError(`Could not send: ${(err as Error).message}`);

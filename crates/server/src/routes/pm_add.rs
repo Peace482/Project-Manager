@@ -58,6 +58,13 @@ pub fn now(job_dir: &Path, message: &str, text: &str) -> std::io::Result<()> {
     fs::rename(part, dir.join(format!("{message}.now")))
 }
 
+/// Records a message Claude was started with, so it shows as read.
+pub fn told(job_dir: &Path, message: &str, text: &str) -> std::io::Result<()> {
+    let dir = queue(job_dir);
+    fs::create_dir_all(&dir)?;
+    fs::write(dir.join(format!("{message}.read")), text)
+}
+
 /// Leaves a message to be sent once the running work has finished.
 pub fn later(job_dir: &Path, message: &str, how: &Later) -> std::io::Result<()> {
     let dir = queue(job_dir);

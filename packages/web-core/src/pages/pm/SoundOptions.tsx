@@ -16,7 +16,8 @@ export function SoundOptions({
   onSend: (
     message: string,
     art?: boolean,
-    newAgent?: boolean
+    newAgent?: boolean,
+    now?: boolean
   ) => Promise<unknown>;
 }) {
   const [open, setOpen] = useDraft(`${projectId}:sound-open`, false);
@@ -30,7 +31,8 @@ export function SoundOptions({
       await onSend(
         withAttached(soundMessage(purpose, new Date()), files),
         false,
-        route.newAgent
+        route.newAgent,
+        route.now
       );
       setFiles([]);
       setPurpose('');

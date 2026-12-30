@@ -39,7 +39,8 @@ export function MediaChoice({
   onSend: (
     message: string,
     art?: boolean,
-    newAgent?: boolean
+    newAgent?: boolean,
+    now?: boolean
   ) => Promise<unknown>;
 }) {
   const queryClient = useQueryClient();
@@ -78,7 +79,8 @@ export function MediaChoice({
       await onSend(
         withAttached(message, picked === 'own' ? files : []),
         picked === 'own' && useArt,
-        route.newAgent
+        route.newAgent,
+        route.now
       );
       // Moved only after the pick has gone.
       if (chosen) {

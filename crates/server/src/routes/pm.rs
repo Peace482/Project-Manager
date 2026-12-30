@@ -226,6 +226,9 @@ pub struct SendOptions {
     /// Run beside what is running, rather than adding to it (the default).
     #[serde(default)]
     pub new_agent: bool,
+    /// Stop the current step of the running work so it reads this at once.
+    #[serde(default)]
+    pub now: bool,
 }
 
 /// Sends one saved message to Claude Code in the project's folder. Returns at
@@ -261,7 +264,9 @@ pub async fn send_to_claude(
         art: options.art && !options.plan,
         note: true,
     };
-    if !options.new_agent && pm_reply::add_to_running(&folder, &filename, &body, &how).await? {
+    let tell = options.now.then_some(project_id);
+    if !options.new_agent && pm_reply::add_to_running(&folder, &filename, &body, &how, tell).await?
+    {
         let status = pm_reply::statuses(&folder)
             .remove(&filename)
             .unwrap_or_default();

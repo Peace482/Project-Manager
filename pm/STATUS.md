@@ -11,7 +11,7 @@ Project Manager keeps all your projects in one place. You tell a project what yo
 - Add files: attach pictures, sounds or documents to a message. You can also paste pictures.
 - Build and Plan: Build does the work. Plan only updates the plan, and changes nothing else.
 - Time limit: choose how long Claude may work, from 10 minutes to overnight.
-- Add to running work or New agent: while Claude is working, either give the new message to that work, or start a second worker beside it.
+- Add to running work, Tell it now or New agent: while Claude works, a new message can be read after the current step, stop that step to be read at once, or start a second worker.
 - Sends: shows what is running and what just finished. You can stop one there.
 - Answers: each has a simple and a technical version. Choices appear as buttons, and you can always write your own.
 - New conversation: makes Claude start fresh, for when you move on to something new.
@@ -25,7 +25,6 @@ Project Manager keeps all your projects in one place. You tell a project what yo
 - Sound when done: pick a sound that plays when Claude finishes.
 
 ## Next, in this order
-- [ ] Add a Tell it now button: the work stops what it is doing, thinks about your new message, then carries on
 - [ ] Tell you when Claude's limit is reached, and when it comes back
 - [ ] Add a second worker (Codex) that takes over by itself when Claude runs out
 - [ ] Add GitHub Copilot as another worker
@@ -37,6 +36,7 @@ Project Manager keeps all your projects in one place. You tell a project what yo
 - Use Lovable as a worker for website projects
 
 ## Done
+- [x] Tell it now: the work stops its current step, takes in your new message and carries on (2026-12-30)
 - [x] The status panel is all drop-downs, with a list of features you can click to learn about (2026-12-30)
 - [x] Clicking the taskbar icon starts the app and opens it (2026-12-30)
 - [x] The status panel shows what you can do, what is next, later plans and what is done (2026-12-30)

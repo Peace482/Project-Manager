@@ -25,7 +25,7 @@ export function GenerateImage({
 }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useDraft(`${projectId}:image-open`, false);
-  const route = useRoute();
+  const route = useRoute({ canTell: false });
   const [description, setDescription] = useDraft(`${projectId}:image`, '');
   const [plan, setPlan] = useState<GeneratePlan | null>(null);
   // Pictures of what is already made, and of what is wanted.

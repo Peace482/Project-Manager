@@ -201,5 +201,7 @@ While a send runs, every input shows "Add to the running work" (the default) or 
 
 - **2026-12-30:** Wanted, not built yet: besides adding a message to the running work (read after the current step), a way to make the work consider it right away ("Tell it now").
 
+- **2026-12-30:** Built "Tell it now" (owner's pick): it stops the current step and continues the same conversation with the new message. Adding to the running work stays the default.
+
 ## Not yet decided
 - Which worker comes second. It depends on the paid plans the owner has.

@@ -350,7 +350,8 @@ pub async fn generate_handler(
         art: true,
         note: false,
     };
-    if !payload.new_agent && pm_reply::add_to_running(&folder, &entry.filename, &body, &how).await?
+    if !payload.new_agent
+        && pm_reply::add_to_running(&folder, &entry.filename, &body, &how, None).await?
     {
         return Ok(ResponseJson(ApiResponse::success(())));
     }
