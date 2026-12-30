@@ -199,5 +199,7 @@ While a send runs, every input shows "Add to the running work" (the default) or 
 
 - **2026-12-30:** Every part of the status panel is a drop-down (replaces the always-open parts). "What you can do now" explains the project and lists its features as buttons; nothing to act on goes there. Actionable things are only in Next steps. Every project keeps this up by itself.
 
+- **2026-12-30:** Wanted, not built yet: besides adding a message to the running work (read after the current step), a way to make the work consider it right away ("Tell it now").
+
 ## Not yet decided
 - Which worker comes second. It depends on the paid plans the owner has.

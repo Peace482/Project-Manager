@@ -25,6 +25,7 @@ Project Manager keeps all your projects in one place. You tell a project what yo
 - Sound when done: pick a sound that plays when Claude finishes.
 
 ## Next, in this order
+- [ ] Add a Tell it now button: the work stops what it is doing, thinks about your new message, then carries on
 - [ ] Tell you when Claude's limit is reached, and when it comes back
 - [ ] Add a second worker (Codex) that takes over by itself when Claude runs out
 - [ ] Add GitHub Copilot as another worker
