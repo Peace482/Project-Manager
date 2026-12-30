@@ -121,6 +121,7 @@ While a send runs, every input shows "Add to the running work" (the default) or 
 - A process counts as the app's only when its command line or program path belongs to this folder. `.app-pids.txt` is a note; nothing trusts it, so an old one after a reboot is harmless.
 - `stop-app.ps1` stops both, including ones the old start script opened. `restart-server.ps1` restarts only the backend. Sends that are running carry on.
 - `install-autostart.ps1` / `remove-autostart.ps1` add or remove a Startup folder shortcut. Off by default. At sign-in the browser is not opened.
+- `scripts/fix-taskbar-icon.ps1` turns a pinned Brave app icon into one that starts the app, then opens its app window.
 - All take `-BackendPort` and `-FrontendPort`, which is how a second copy can be tried.
 
 ### Cleanup
@@ -190,6 +191,8 @@ While a send runs, every input shows "Add to the running work" (the default) or 
 - **2026-12-26:** Sounds must show their true length at once.
 
 - **2026-12-26:** The app starts with no terminal windows. Starting at sign-in is possible but off unless the owner turns it on.
+
+- **2026-12-30:** The taskbar icon must start the app by itself; no PowerShell window should ever be needed.
 
 ## Not yet decided
 - Which worker comes second. It depends on the paid plans the owner has.

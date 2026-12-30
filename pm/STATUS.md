@@ -11,7 +11,7 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - Talk, paste or add files in every message box.
 - Send more while Claude is working: it is added to that work, or starts a new agent if you pick that.
 - Start the app with no terminal windows, and have it start when you sign in if you choose.
-- Open Game development for Sound options and Generate image, or ask for either in the inbox (pictures not yet tried with the real Lovable).
+- Open Game development for Sound options and Generate image, or ask for either in the inbox (Lovable spends credits).
 - Ask Claude on the phone what is going on: PersonalOS keeps a current record.
 
 ## Now, in this order
@@ -23,7 +23,7 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 
 ### B. Connect GitLab
 - [x] Sends can read my GitLab projects (2026-12-24)
-- [ ] Try it on a real question
+- [x] Try it on a real question (2026-12-30; sends read and update PersonalOS)
 
 ### Per-project rules (added 2026-12-24)
 - [x] A Rules box on each project page, with a "Shared repo" preset, showing the saved rules (2026-12-24)
@@ -51,13 +51,15 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - [x] B. A Sound options button that looks for sounds with Roblox Studio (2026-12-25; the message itself not yet tried in a real send)
 - [x] C. Add a sound file and get its words in the message box (2026-12-25; tested with a real m4a)
 - [x] D. Reference photos, and a Generate image button that uses Lovable (2026-12-25; tested with a fake Lovable only)
-- [ ] Press Generate for the first time with the real Lovable, and check the pictures arrive
+- [x] Press Generate for the first time with the real Lovable, and check the pictures arrive (2026-12-30; pictures were made from the inbox)
 - [x] E. Write it all up (2026-12-25)
 
 - [x] Send while work runs: add to it by default, or start a new agent, on every input (2026-12-26)
 - [x] An added sound file shows its full length at once (2026-12-26)
 - [x] The app starts and stops cleanly after a reboot, with no terminal windows; restart and start-at-sign-in scripts (2026-12-26; tried on a second copy)
-- [ ] Switch my running app over to the new start script
+- [x] Switch my running app over to the new start script (2026-12-30)
+- [x] Clicking my taskbar icon starts the app, even right after turning the computer on (2026-12-30; not yet tried after a real restart)
+- [x] The status panel lists what is not done at the top (2026-12-30)
 
 ### Changes asked for on 2026-12-25
 - [x] Tidy never touches the checklist (2026-12-25)
@@ -110,7 +112,7 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 - [x] Every project gets a checklist, filled from what I say (2026-12-24)
 - [x] Sound files: write down the words so Claude can use them (2026-12-25; removed the same day, not wanted)
 - [ ] Clear out added files that are never used
-- [ ] Image and sound generation, offered as choices in answers
+- [x] Image and sound generation, offered as choices in answers (2026-12-30; Generate image and Sound options)
 
 ## Done
 - [x] Built from open-source Vibe Kanban, own private repo, credit in README (2026-12-21)
@@ -193,7 +195,7 @@ Goal: a personal app where I keep a list of projects, talk to each one by typing
 
 ### 4. Connections
 - [ ] Lovable projects as another worker
-- [ ] Roblox Studio connection
+- [x] Roblox Studio connection (2026-12-30; sends on the game project use Studio)
 - [x] Photo and PDF upload (2026-12-23)
 - [ ] Phone access
 - [ ] Copilot Student as an agent

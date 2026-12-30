@@ -11,7 +11,9 @@ param(
     # Start without opening the browser (used at login).
     [switch]$NoBrowser,
     # Show messages in a box, for when there is no window (the shortcut).
-    [switch]$Notify
+    [switch]$Notify,
+    # Open in this installed Brave app's window instead of a browser tab.
+    [string]$BraveAppId
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,7 +29,13 @@ function Stop-WithMessage([string]$text) {
 }
 
 function Open-App {
-    if (-not $NoBrowser) { Start-Process $page }
+    if ($NoBrowser) { return }
+    $brave = Join-Path $env:ProgramFiles 'BraveSoftware\Brave-Browser\Application\chrome_proxy.exe'
+    if ($BraveAppId -and (Test-Path -LiteralPath $brave)) {
+        Start-Process -FilePath $brave -ArgumentList '--profile-directory=Default', "--app-id=$BraveAppId"
+    } else {
+        Start-Process $page
+    }
 }
 
 # Only one start at a time, so two clicks never start or open it twice.

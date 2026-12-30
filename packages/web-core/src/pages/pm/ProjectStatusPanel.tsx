@@ -24,6 +24,14 @@ function ChecklistLine({ line }: { line: string }) {
   return <li className="text-low">{line}</li>;
 }
 
+/** The words of every box that is not ticked. */
+function openItems(markdown: string): string[] {
+  return markdown
+    .split('\n')
+    .map((line) => line.match(/^\s*- \[ \] (.*)$/)?.[1])
+    .filter((item): item is string => item !== undefined);
+}
+
 /** Shows the project's pm/STATUS.md as a checklist with progress. */
 export function ProjectStatusPanel({ projectId }: { projectId: string }) {
   const { data, error, isLoading } = useQuery({
@@ -32,6 +40,7 @@ export function ProjectStatusPanel({ projectId }: { projectId: string }) {
     enabled: !!projectId,
   });
 
+  const open = openItems(data?.markdown ?? '');
   const percent =
     data && data.total > 0 ? Math.round((data.done / data.total) * 100) : 0;
 
@@ -60,13 +69,30 @@ export function ProjectStatusPanel({ projectId }: { projectId: string }) {
             </p>
           </div>
 
+          {/* At the top, so what is left is never buried among ticked lines. */}
+          {open.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-high">
+                Not done yet ({open.length})
+              </p>
+              <ul className="max-h-[30vh] space-y-1 overflow-y-auto text-sm text-normal">
+                {open.map((item, index) => (
+                  <ChecklistLine key={index} line={`- [ ] ${item}`} />
+                ))}
+              </ul>
+              <p className="pt-half text-sm font-medium text-high">
+                Everything
+              </p>
+            </div>
+          )}
+
           {data.markdown.trim() === '' ? (
             <p className="text-sm text-low">
               No checklist yet. Send a message about the project, such as what
               to do first, and one is made.
             </p>
           ) : (
-            <ul className="max-h-[60vh] space-y-1 overflow-y-auto text-sm text-normal">
+            <ul className="max-h-[40vh] space-y-1 overflow-y-auto text-sm text-normal">
               {data.markdown.split('\n').map((line, index) => (
                 <ChecklistLine key={index} line={line} />
               ))}
